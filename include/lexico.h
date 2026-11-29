@@ -19,6 +19,10 @@ typedef enum {
     TOKEN_DE,           // Adicionado para: para (i de 1 ate 10)
     TOKEN_ATE,          // Adicionado para: para (i de 1 ate 10)
     TOKEN_RETORNO,
+    TOKEN_CONSTANTE,
+    TOKEN_ESCOLHA,
+    TOKEN_CASO,
+    TOKEN_PADRAO,
     TOKEN_FUNCAO,
     TOKEN_REGISTRO,
     TOKEN_EXIBIR,
@@ -35,11 +39,17 @@ typedef enum {
     TOKEN_PERCENTUAL,       // % (Adicionado para teste 28.lp)
     TOKEN_MAIS_MAIS,        // ++ 
     TOKEN_MENOS_MENOS,      // -- (Adicionado para testes 1.lp, 48.lp)
+    TOKEN_MAIS_IGUAL,
+    TOKEN_MENOS_IGUAL,
+    TOKEN_ASTERISCO_IGUAL,
+    TOKEN_BARRA_IGUAL,
+    TOKEN_PERCENTUAL_IGUAL,
     TOKEN_E_COMERCIAL,      // &
     TOKEN_PONTO,            // .
     TOKEN_SETA,             // ->
     TOKEN_VIRGULA,          // ,
     TOKEN_PONTO_VIRGULA,    // ;
+    TOKEN_DOIS_PONTOS,      // :
     TOKEN_ABRE_PARENTESES,  // (
     TOKEN_FECHA_PARENTESES, // )
     TOKEN_ABRE_CHAVE,       // {
@@ -65,6 +75,7 @@ typedef enum {
     TOKEN_VALOR_CADEIA,
 
     // Controle
+    TOKEN_NOVA_LINHA,
     TOKEN_ERRO,
     TOKEN_EOF
 } TipoToken;
@@ -73,6 +84,7 @@ typedef struct {
     TipoToken tipo;
     char lexema[256];
     int linha;
+    int coluna;
 } Token;
 
 // --- PROTÓTIPOS ---

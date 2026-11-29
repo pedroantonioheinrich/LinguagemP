@@ -7,6 +7,7 @@
 void proximo();
 void consumir(TipoToken tipo, const char* mensagem);
 void bloco(); // Adicionado para permitir que tradutores chamem sub-blocos
+Token espiar();
 
 // --- MODULO: FORMATADOR (formatador_c.c) ---
 void formatador_finalizar_instrucao();

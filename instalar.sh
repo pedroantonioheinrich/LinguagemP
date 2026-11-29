@@ -1,61 +1,57 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -Eeuo pipefail
 
-# Cores para o terminal
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
 VERDE='\033[0;32m'
 VERMELHO='\033[0;31m'
 AZUL='\033[0;34m'
-NC='\033[0m' # Sem cor
+NC='\033[0m'
 
-echo -e "${AZUL}🚀 Iniciando instalação da Linguagem P...${NC}"
+info() { printf '%b%s%b\n' "$AZUL" "$1" "$NC"; }
+success() { printf '%b%s%b\n' "$VERDE" "$1" "$NC"; }
+error() { printf '%b%s%b\n' "$VERMELHO" "$1" "$NC" >&2; }
 
-# 1. Verificar se o GCC está instalado
-echo -n "🔍 Verificando dependências: gcc... "
-if ! command -v gcc &> /dev/null; then
-    echo -e "${VERMELHO}ERRO${NC}"
-    echo "--------------------------------------------------------"
-    echo "❌ O compilador 'gcc' não foi encontrado no seu sistema."
-    echo "A Linguagem P precisa do GCC para gerar os binários finais."
-    echo "Como instalar:"
-    echo "  No Ubuntu/Debian: sudo apt install build-essential"
-    echo "  No MacOS: brew install gcc"
-    echo "  No Fedora: sudo dnf install gcc"
-    echo "--------------------------------------------------------"
+info "Iniciando instalacao da Linguagem P..."
+
+if ! command -v gcc >/dev/null 2>&1; then
+    error "GCC nao encontrado. Instale build-essential no Linux ou o GCC no seu sistema."
     exit 1
+fi
+
+if ! command -v make >/dev/null 2>&1; then
+    error "Make nao encontrado. Instale a ferramenta make no seu sistema."
+    exit 1
+fi
+
+info "Compilando projeto..."
+make clean
+make
+
+if [[ ! -f compilador_p ]]; then
+    error "A compilacao nao criou o executavel compilador_p."
+    exit 1
+fi
+
+info "Configurando comando global 'lp'..."
+if command -v sudo >/dev/null 2>&1; then
+    sudo install -m 0755 compilador_p /usr/local/bin/lp
 else
-    echo -e "${VERDE}OK!${NC}"
+    install -m 0755 compilador_p /usr/local/bin/lp
 fi
 
-# 2. Criar pastas necessárias para a compilação
-mkdir -p obj
-mkdir -p build
+DOC_DIR="$HOME/.linguagemp"
+mkdir -p "$DOC_DIR"
+cp INSTRUCOES.md FOLHA_DE_DICAS.md "$DOC_DIR/"
 
-# 3. Compilar os módulos do tradutor
-echo -e "${AZUL}📦 Compilando módulos do sistema...${NC}"
-gcc -Wall -Wextra -g -Iinclude -c src/*.c
-if [ $? -ne 0 ]; then
-    echo -e "${VERMELHO}❌ Erro na compilação dos módulos. Verifique o código fonte.${NC}"
-    exit 1
-fi
-mv *.o obj/
+for rc_file in "$HOME/.bashrc" "$HOME/.zshrc"; do
+    if [[ -f "$rc_file" ]]; then
+        sed -i '/alias lp-ajuda=/d' "$rc_file"
+        printf '\nalias lp-ajuda='"'"'cat %s/INSTRUCOES.md'"'"'\n' "$DOC_DIR" >> "$rc_file"
+    fi
+done
 
-# 4. Gerar o executável principal (o compilador_p)
-echo -e "${AZUL}🔧 Gerando binário da Linguagem P...${NC}"
-gcc -o build/lp obj/*.o
-if [ $? -ne 0 ]; then
-    echo -e "${VERMELHO}❌ Erro ao gerar o executável final.${NC}"
-    exit 1
-fi
-
-# 5. Mover para a pasta de binários do sistema
-echo -e "${AZUL}📂 Configurando comando global...${NC}"
-echo "A instalação requer permissão de administrador para criar o comando 'lp'."
-sudo mv build/lp /usr/local/bin/lp
-
-# 6. Limpeza
-rm -rf obj build
-
-echo "--------------------------------------------------------"
-echo -e "${VERDE}✅ Instalação concluída com sucesso!${NC}"
-echo -e "Agora você pode usar o comando ${AZUL}'lp'${NC} em qualquer terminal."
-echo -e "Exemplo: ${AZUL}lp -r seu_arquivo.lp${NC}"
-echo "--------------------------------------------------------"
+success "Instalacao concluida!"
+printf 'Teste com: %blp -r arquivo.lp%b\n' "$AZUL" "$NC"
+printf 'Manual: %blp-ajuda%b\n' "$AZUL" "$NC"

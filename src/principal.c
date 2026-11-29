@@ -3,101 +3,117 @@
 #include <string.h>
 #include "sintatico.h"
 
-/**
- * Exibe as instruções de uso do compilador
- */
-void mostrar_ajuda() {
+#define LP_EXIT_OK 0
+#define LP_EXIT_ERROR 1
+#define LP_EXIT_USAGE 64
+#define LP_EXIT_SOURCE 66
+#define LP_VERSION "1.0.0"
+
+void mostrar_ajuda(void) {
     printf("================================================\n");
-    printf("        COMPILADOR DA LINGUAGEM P               \n");
+    printf("           LINGUAGEM P - COMPILADOR             \n");
     printf("================================================\n");
-    printf("Uso: lp [opcao] <arquivo.lp>\n\n");
-    printf("Opcoes:\n");
-    printf("  -c    Apenas traduz para 'codigo_gerado.c'\n");
-    printf("  -r    Traduz, compila e executa imediatamente\n");
-    printf("  -h    Mostra esta tela de ajuda\n");
+    printf("Uso:\n");
+    printf("  lp -h                        Mostrar ajuda\n");
+    printf("  lp version                   Mostrar versao\n");
+    printf("  lp check <arquivo.lp>        Traduzir e validar o C gerado\n");
+    printf("  lp build <arquivo.lp>        Traduzir e compilar o programa\n");
+    printf("  lp run <arquivo.lp>          Traduzir, compilar e executar\n");
+    printf("  lp -c <arquivo.lp>           Traduzir para codigo_gerado.c\n");
+    printf("  lp -r <arquivo.lp>           Traduzir, compilar e executar\n");
     printf("================================================\n");
+}
+
+static int traduzir(const char* arquivo_entrada) {
+    FILE* fonte = fopen(arquivo_entrada, "r");
+    if (!fonte) {
+        fprintf(stderr, "lp: nao foi possivel abrir '%s'\n", arquivo_entrada);
+        return LP_EXIT_SOURCE;
+    }
+    sintatico_definir_fonte(arquivo_entrada);
+    int erros = analisar(fonte);
+    fclose(fonte);
+    if (erros != 0) {
+        remove("codigo_gerado.c");
+        return LP_EXIT_ERROR;
+    }
+    return LP_EXIT_OK;
+}
+
+static int arquivo_existe(const char* caminho) {
+    FILE* arquivo = fopen(caminho, "rb");
+    if (!arquivo) return 0;
+    fclose(arquivo);
+    return 1;
 }
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         mostrar_ajuda();
-        return 1;
+        return LP_EXIT_USAGE;
     }
 
-    char* arquivo_entrada = NULL;
-    int modo_execucao = 0; // 0 = apenas traduz, 1 = executa (-r)
-
-    // Lógica de argumentos
-    if (argc == 2) {
-        if (strcmp(argv[1], "-h") == 0) {
-            mostrar_ajuda();
-            return 0;
-        }
-        arquivo_entrada = argv[1];
-    } 
-    else if (argc == 3) {
-        if (strcmp(argv[1], "-r") == 0) {
-            modo_execucao = 1;
-            arquivo_entrada = argv[2];
-        } else if (strcmp(argv[1], "-c") == 0) {
-            modo_execucao = 0;
-            arquivo_entrada = argv[2];
-        } else {
-            arquivo_entrada = argv[2];
-        }
-    }
-
-    if (arquivo_entrada == NULL) {
+    if (strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0) {
         mostrar_ajuda();
-        return 1;
+        return LP_EXIT_OK;
     }
 
-    // Tentar abrir o arquivo fonte
-    FILE* f = fopen(arquivo_entrada, "r");
-    if (!f) {
-        fprintf(stderr, "Erro: Nao foi possivel abrir o arquivo '%s'\n", arquivo_entrada);
-        return 1;
+    if (strcmp(argv[1], "-v") == 0 || strcmp(argv[1], "--version") == 0 ||
+        strcmp(argv[1], "version") == 0) {
+        printf("Linguagem P %s\n", LP_VERSION);
+        return LP_EXIT_OK;
     }
 
-    printf("Iniciando traducao de: %s\n", arquivo_entrada);
-    
-    // Chama o analisador sintatico (que inicia o processo)
-    analisar(f);
-    fclose(f);
-
-    // Se o modo for execução direta (-r)
-    if (modo_execucao) {
-        printf("Traducao concluida. Compilando e executando...\n");
-        printf("------------------------------------------------\n");
-
-        int status;
-
-        #ifdef _WIN32
-            // Lógica para Windows
-            // Compila o C gerado em um executavel temporario e roda
-            status = system("gcc codigo_gerado.c -o temp_exec.exe && temp_exec.exe");
-            
-            // Limpa os arquivos temporarios no Windows
-            system("del temp_exec.exe codigo_gerado.c");
-        #else
-            // Lógica para Linux e macOS
-            // Compila o C gerado em um executavel temporario e roda
-            status = system("gcc codigo_gerado.c -o temp_exec && ./temp_exec");
-            
-            // Limpa os arquivos temporarios no Unix
-            system("rm temp_exec codigo_gerado.c");
-        #endif
-
-        printf("\n------------------------------------------------\n");
-        if (status != 0) {
-            printf("Aviso: O programa encerrou com código de erro %d.\n", status);
-        } else {
-            printf("Execucao finalizada com sucesso.\n");
+    if (strcmp(argv[1], "check") == 0) {
+        if (argc != 3) {
+            fprintf(stderr, "Uso: lp check <arquivo.lp>\n");
+            return LP_EXIT_USAGE;
         }
-    } else {
-        printf("Sucesso! O arquivo 'codigo_gerado.c' foi criado.\n");
-        printf("Para compilar manualmente use: gcc codigo_gerado.c -o programa\n");
+        if (traduzir(argv[2]) != LP_EXIT_OK) return LP_EXIT_SOURCE;
+        if (!arquivo_existe("codigo_gerado.c")) return LP_EXIT_ERROR;
+        return system("gcc -Wall -Wextra -Iinclude -fsyntax-only codigo_gerado.c") == 0
+            ? LP_EXIT_OK : LP_EXIT_ERROR;
     }
 
-    return 0;
+    if (strcmp(argv[1], "build") == 0) {
+        if (argc != 3) {
+            fprintf(stderr, "Uso: lp build <arquivo.lp>\n");
+            return LP_EXIT_USAGE;
+        }
+        if (traduzir(argv[2]) != LP_EXIT_OK) return LP_EXIT_SOURCE;
+        return system("gcc -Wall -Wextra -Iinclude codigo_gerado.c src/biblioteca_padrao.c -o programa") == 0
+            ? LP_EXIT_OK : LP_EXIT_ERROR;
+    }
+
+    if (strcmp(argv[1], "run") == 0) {
+        if (argc != 3) {
+            fprintf(stderr, "Uso: lp run <arquivo.lp>\n");
+            return LP_EXIT_USAGE;
+        }
+        if (traduzir(argv[2]) != LP_EXIT_OK) return LP_EXIT_SOURCE;
+        if (system("gcc -Wall -Wextra -Iinclude codigo_gerado.c src/biblioteca_padrao.c -o programa") != 0)
+            return LP_EXIT_ERROR;
+        return system("./programa") == 0 ? LP_EXIT_OK : LP_EXIT_ERROR;
+    }
+
+    if (strcmp(argv[1], "-c") == 0 || strcmp(argv[1], "-r") == 0) {
+        if (argc != 3) {
+            fprintf(stderr, "Uso: lp %s <arquivo.lp>\n", argv[1]);
+            return LP_EXIT_USAGE;
+        }
+        if (traduzir(argv[2]) != LP_EXIT_OK) return LP_EXIT_SOURCE;
+        if (strcmp(argv[1], "-r") == 0) {
+            if (system("gcc -Wall -Wextra -Iinclude codigo_gerado.c src/biblioteca_padrao.c -o temp_exec") != 0)
+                return LP_EXIT_ERROR;
+            int status = system("./temp_exec");
+            system("rm -f temp_exec codigo_gerado.c");
+            return status == 0 ? LP_EXIT_OK : LP_EXIT_ERROR;
+        }
+        printf("Sucesso! codigo_gerado.c foi criado.\n");
+        return LP_EXIT_OK;
+    }
+
+    fprintf(stderr, "lp: comando desconhecido '%s'\n", argv[1]);
+    mostrar_ajuda();
+    return LP_EXIT_USAGE;
 }

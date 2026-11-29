@@ -1,24 +1,31 @@
-#!/bin/bash
-# desinstalar.sh - Remove a Linguagem P do sistema
+#!/usr/bin/env bash
+set -Eeuo pipefail
 
 VERMELHO='\033[0;31m'
 VERDE='\033[0;32m'
 NC='\033[0m'
 
-echo -e "${VERMELHO}🗑️  Removendo a Linguagem P...${NC}"
+printf '%bRemovendo a Linguagem P...%b\n' "$VERMELHO" "$NC"
 
-# 1. Remover o binário global
-if [ -f /usr/local/bin/lp ]; then
-    echo "Excluindo /usr/local/bin/lp (requer sudo)..."
-    sudo rm /usr/local/bin/lp
+if [[ -f /usr/local/bin/lp ]]; then
+    if command -v sudo >/dev/null 2>&1; then
+        sudo rm -f /usr/local/bin/lp
+    else
+        rm -f /usr/local/bin/lp
+    fi
 else
-    echo "O comando 'lp' não foi encontrado em /usr/local/bin."
+    printf 'O comando lp nao esta instalado em /usr/local/bin.\n'
 fi
 
-# 2. Remover ficheiros temporários de instalações anteriores (se existirem)
-if [ -d "$HOME/.linguagemp" ]; then
-    echo "Limpando diretório de configuração local..."
-    rm -rf "$HOME/.linguagemp"
+DOC_DIR="$HOME/.linguagemp"
+if [[ -d "$DOC_DIR" ]]; then
+    rm -rf "$DOC_DIR"
 fi
 
-echo -e "${VERDE}✅ Desinstalação concluída!${NC}"
+for rc_file in "$HOME/.bashrc" "$HOME/.zshrc"; do
+    if [[ -f "$rc_file" ]]; then
+        sed -i '/alias lp-ajuda=/d' "$rc_file"
+    fi
+done
+
+printf '%bDesinstalacao concluida.%b\n' "$VERDE" "$NC"

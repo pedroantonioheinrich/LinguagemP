@@ -31,9 +31,85 @@ int qtd_simbolos = 0;
 Registro registros[100];
 int qtd_registros = 0;
 
+static int quantidade_erros_semanticos = 0;
+static int escopo_atual_semantico = 0;
+static int proximo_escopo_semantico = 1;
+
+// --- Diagnostico semantico ---
+
+void semantico_entrar_escopo(void) {
+    escopo_atual_semantico = proximo_escopo_semantico++;
+}
+
+void semantico_sair_escopo(void) {
+    if (escopo_atual_semantico > 0) escopo_atual_semantico--;
+}
+
+int semantico_escopo_atual(void) {
+    return escopo_atual_semantico;
+}
+
+void semantico_resetar_erros(void) {
+    quantidade_erros_semanticos = 0;
+    escopo_atual_semantico = 0;
+    proximo_escopo_semantico = 1;
+}
+
+int semantico_quantidade_erros(void) {
+    return quantidade_erros_semanticos;
+}
+
+int semantico_existe_nome(const char* nome) {
+    for (int i = qtd_simbolos - 1; i >= 0; i--) {
+        if (strcmp(tabela[i].nome, nome) == 0) return 1;
+    }
+    for (int i = 0; i < qtd_registros; i++) {
+        if (strcmp(registros[i].nome, nome) == 0) return 1;
+    }
+    return 0;
+}
+
+void semantico_adicionar_funcao(const char* nome) {
+    for (int i = qtd_simbolos - 1; i >= 0; i--) {
+        if (strcmp(tabela[i].nome, nome) == 0) return;
+    }
+    if (qtd_simbolos < MAX_TABELA) {
+        strcpy(tabela[qtd_simbolos].nome, nome);
+        tabela[qtd_simbolos].tipo = TOKEN_FUNCAO;
+        tabela[qtd_simbolos].escopo = 0;
+        tabela[qtd_simbolos].dimensoes = 0;
+        tabela[qtd_simbolos].nivel_ponteiro = 0;
+        strcpy(tabela[qtd_simbolos].tipo_registro, "");
+        qtd_simbolos++;
+    }
+}
+
+int semantico_validar_identificador(const char* nome, int linha) {
+    if (!nome) return 0;
+
+    if (strcmp(nome, "e") == 0 || strcmp(nome, "E") == 0 ||
+        strcmp(nome, "ou") == 0 || strcmp(nome, "OU") == 0 ||
+        strcmp(nome, "nao") == 0 || strcmp(nome, "NAO") == 0 ||
+        strcmp(nome, "esperar") == 0 || strcmp(nome, "ligar") == 0 ||
+        strcmp(nome, "desligar") == 0 || strcmp(nome, "juntar") == 0 ||
+        strcmp(nome, "iguais") == 0 || strcmp(nome, "tamanho_texto") == 0 ||
+        strcmp(nome, "ler") == 0 || strcmp(nome, "exibir") == 0 ||
+        strcmp(nome, "exibir_alerta") == 0) {
+        return 1;
+    }
+
+    if (semantico_existe_nome(nome)) return 1;
+
+    fprintf(stderr, "Erro Semantico na linha %d: identificador '%s' nao declarado.\n",
+            linha, nome);
+    quantidade_erros_semanticos++;
+    return 0;
+}
+
 // --- FUNÇÕES DE GERENCIAMENTO DE SÍMBOLOS ---
 
 void semantico_adicionar(const char* nome, TipoToken tipo, int escopo) {
+    int escopo_real = escopo_atual_semantico > 0 ? escopo_atual_semantico : escopo;
     if (qtd_simbolos >= MAX_TABELA) {
         P_LOG_ERRO("Erro Semantico: Tabela de simbolos cheia!");
         return;
@@ -45,7 +121,7 @@ void semantico_adicionar(const char* nome, TipoToken tipo, int escopo) {
 
     strcpy(tabela[qtd_simbolos].nome, nome);
     tabela[qtd_simbolos].tipo = tipo;
-    tabela[qtd_simbolos].escopo = escopo; 
+    tabela[qtd_simbolos].escopo = escopo_real; 
     tabela[qtd_simbolos].dimensoes = 0;
     tabela[qtd_simbolos].nivel_ponteiro = 0; 
     strcpy(tabela[qtd_simbolos].tipo_registro, "");

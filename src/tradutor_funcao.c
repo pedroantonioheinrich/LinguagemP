@@ -4,6 +4,7 @@
 #include "lexico.h"
 #include "gerador.h"
 #include "sintatico.h"
+#include "semantico.h"
 
 extern Token token_atual;
 
@@ -43,6 +44,7 @@ void traduzir_declaracao_funcao() {
         proximo(); // consome o nome
     }
     
+    semantico_adicionar_funcao(nome_funcao);
     gerador_escrever_formatado("%s %s(", tipo_c, nome_funcao);
     consumir(TOKEN_ABRE_PARENTESES, "Esperado '(' apos nome da funcao");
     
@@ -69,7 +71,14 @@ void traduzir_declaracao_funcao() {
         
         // Escreve tipo e nome do parâmetro
         gerador_escrever_formatado("%s %s", tipo_p, token_atual.lexema);
+        char nome_param[256];
+        strcpy(nome_param, token_atual.lexema);
         consumir(TOKEN_IDENTIFICADOR, "Esperado nome do parametro");
+        if (strcmp(tipo_p, "int") == 0) semantico_adicionar(nome_param, TOKEN_INTEIRO, 1);
+        else if (strcmp(tipo_p, "double") == 0) semantico_adicionar(nome_param, TOKEN_REAL, 1);
+        else if (strcmp(tipo_p, "char*") == 0) semantico_adicionar(nome_param, TOKEN_CADEIA, 1);
+        else if (strcmp(tipo_p, "bool") == 0) semantico_adicionar(nome_param, TOKEN_LOGICO, 1);
+        else semantico_adicionar_com_tipo_reg(nome_param, tipo_p, 1);
         
         if (token_atual.tipo == TOKEN_VIRGULA) {
             gerador_escrever(", ");

@@ -23,4 +23,14 @@ int semantico_existe_registro(const char* nome);
 void semantico_adicionar_campo_ao_reg(const char* nome_reg, const char* nome_campo, TipoToken tipo);
 TipoToken semantico_obter_tipo_campo(const char* nome_var, const char* nome_campo);
 
+// Diagnostico semantico
+void semantico_resetar_erros(void);
+int semantico_quantidade_erros(void);
+int semantico_existe_nome(const char* nome);
+void semantico_adicionar_funcao(const char* nome);
+int semantico_validar_identificador(const char* nome, int linha);
+void semantico_entrar_escopo(void);
+void semantico_sair_escopo(void);
+int semantico_escopo_atual(void);
+
 #endif

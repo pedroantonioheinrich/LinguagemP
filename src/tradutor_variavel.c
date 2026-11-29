@@ -34,6 +34,11 @@ void traduzir_declaracao_variavel() {
     consumir(TOKEN_IDENTIFICADOR, "Esperado nome da variavel");
 
     gerador_escrever_formatado("%s %s", tipo_c, nome_original);
+    if (strcmp(tipo_c, "int") == 0) semantico_adicionar(nome_original, TOKEN_INTEIRO, 0);
+    else if (strcmp(tipo_c, "double") == 0) semantico_adicionar(nome_original, TOKEN_REAL, 0);
+    else if (strcmp(tipo_c, "char*") == 0) semantico_adicionar(nome_original, TOKEN_CADEIA, 0);
+    else if (strcmp(tipo_c, "bool") == 0) semantico_adicionar(nome_original, TOKEN_LOGICO, 0);
+    else semantico_adicionar_com_tipo_reg(nome_original, tipo_c, 0);
 
     // Suporte a Declaração de Matrizes/Vetores (ex: mat[3][3])
     while (token_atual.tipo == TOKEN_ABRE_COLCHETE) {
@@ -59,7 +64,11 @@ void traduzir_declaracao_variavel() {
  */
 void traduzir_acesso_identificador(const char* nome, int escopo_atual) {
     (void)escopo_atual;
-    gerador_escrever(nome);
+    if (strcmp(nome, "exibir_alerta") == 0 && !semantico_existe_nome(nome)) {
+        gerador_escrever("lp_exibir_alerta");
+    } else {
+        gerador_escrever(nome);
+    }
 
     // Loop para permitir acessos encadeados complexos
     while (token_atual.tipo == TOKEN_ABRE_COLCHETE || 

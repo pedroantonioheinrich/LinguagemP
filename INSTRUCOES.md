@@ -1,6 +1,8 @@
-# Linguagem P - Guia Completo de Instrucoes
+# Linguagem P - Guia Completo de Instrucoes (Versao 2.0)
 
-> Referencia visual para criar, traduzir e executar programas em Linguagem P.
+> Linguagem P v2.0: compilador para producao com garbage collector, ownership estatico,
+> efeitos tipados + blood tests e tipos de refinamento + model checking.
+> Antiga: "apenas para fins educacionais". Nova: linguagem robusta de verdadeira producao.
 
 ---
 
@@ -113,7 +115,7 @@ Opcoes de diagnostico (podem acompanhar qualquer comando):
 | `--quiet` | Suprime mensagens de diagnostico |
 | `--color` | Coloriza mensagens de erro |
 
-Códigos de saida: `0` sucesso, `1` erro de traducao/semantica/compilacao C, `64` uso invalido, `66` arquivo fonte inexistente ou inacessivel.
+Códigos de saida: `0` sucesso, `1` erro de traducao/semantica/compilação, `64` uso inválido, `66` arquivo fonte inacessível.
 
 A forma local do projeto usa o executavel `./compilador_p`:
 
@@ -127,7 +129,7 @@ A forma local do projeto usa o executavel `./compilador_p`:
 
 ```bash
 lp -c programa.lp
-gcc -Iinclude codigo_gerado.c src/biblioteca_padrao.c -o programa
+gcc -Iinclude codigo_gerado.c src/biblioteca_padrao.c src/lp_gc.c src/servicos.c -o programa
 ./programa
 ```
 
@@ -138,7 +140,7 @@ make clean && make
 bash tests/run_tests.sh
 ```
 
-A suíte valida **77 programas positivos** (57 deles compilados e executados, com entradas em `tests/entradas/` e saidas esperadas em `tests/saidas/`) e **11 programas negativos** (que devem falhar), alem dos códigos de saida `1` e `66` do CLI. Os arquivos C gerados sao copiados para `tests/gerados/`.
+A suíte valida **77 programas positivos** (57 deles compilados e executados, com entradas em `tests/entradas/` e saidas esperadas em `tests/saidas/`) e **11 programas negativos** (que devem falhar), incluindo testes de: efeitos tipados (`EFX001`), ownership (`OWN001`-`OWN004`), refinamentos (`REF001`, `REF003`) e blood tests (`afirmar`/`prover`). Além dos códigos de saida `1` e `66` do CLI. Os arquivos C gerados sao copiados para `tests/gerados/`.
 
 ---
 

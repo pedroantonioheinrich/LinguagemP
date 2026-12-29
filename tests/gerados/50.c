@@ -6,6 +6,8 @@
 
 // Biblioteca padrao da Linguagem P
 #include "biblioteca_padrao.h"
+#include "lp_gc.h"
+#include "servicos.h"
 
 int somar(int a, int b) {
     return a + b;

@@ -30,6 +30,23 @@ typedef enum {
     TOKEN_VERDADEIRO,
     TOKEN_FALSO,
 
+    // Seguranca, efeitos, testes e verificacao formal
+    TOKEN_EFEITOS,
+    TOKEN_PROVER,
+    TOKEN_BLOOD,
+    TOKEN_AFIRMAR,
+    TOKEN_MOVER,
+    TOKEN_EMPRESTAR,
+    TOKEN_UNSAFE,
+    TOKEN_MODELO,
+    TOKEN_ESTADO,
+    TOKEN_TRANSICAO,
+    TOKEN_QUANDO,
+    TOKEN_INVARIANTE,
+    TOKEN_VERIFICAR,
+    TOKEN_EM,
+    TOKEN_PONTO_PONTO,
+
     // Operadores e Pontuação
     TOKEN_ATRIBUICAO,       // =
     TOKEN_MAIS,             // +

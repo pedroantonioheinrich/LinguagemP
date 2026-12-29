@@ -547,7 +547,7 @@ int analisar(FILE* arquivo) {
 
     gerador_escrever("#include <stdio.h>\n#include <stdbool.h>\n#include <string.h>\n#include <stdlib.h>\n#include <unistd.h>\n\n");
     gerador_escrever("// Biblioteca padrao da Linguagem P\n");
-    gerador_escrever("#include \"biblioteca_padrao.h\"\n\n");
+    gerador_escrever("#include \"biblioteca_padrao.h\"\n#include \"lp_gc.h\"\n#include \"servicos.h\"\n\n");
 
     /* 1a. Varredura de dependencias 'usar' no fonte principal */
     proximo();

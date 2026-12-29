@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "semantico.h"
+#include "efeitos.h"
 #include "logs.h"
 
 extern int linha_atual;
@@ -14,6 +15,7 @@ extern int coluna_atual;
 #define MAX_ESCOPOS 256
 #define MAX_FUNCOES 512
 #define MAX_EXPR 2048
+#define MAX_EMPRESTIMOS 512
 
 typedef struct {
     char nome[100];
@@ -31,7 +33,15 @@ typedef struct {
     TipoInfo info;
     int escopo;
     int linha;
+    int qtd_emprestimos;
+    int movido;
 } Simbolo;
+
+typedef struct {
+    char nome[128];
+    int escopo;
+    int linha;
+} Emprestimo;
 
 typedef struct {
     int id;
@@ -40,6 +50,9 @@ typedef struct {
 
 static Simbolo tabela[MAX_TABELA];
 static int qtd_simbolos = 0;
+
+static Emprestimo emprestimos[MAX_EMPRESTIMOS];
+static int qtd_emprestimos_ativos = 0;
 
 static Registro registros[MAX_REGISTROS];
 static int qtd_registros = 0;
@@ -71,10 +84,13 @@ typedef struct {
 static Diagnostico diagnosticos[MAX_DIAG];
 static int qtd_diagnosticos = 0;
 
-/* Funcao atualmente em analise (para validacao de retorno) */
+/* Funcao atualmente em analise (para validacao de retorno, efeitos e ownership) */
 static char funcao_atual[128] = "";
 static TipoInfo retorno_atual;
 static int dentro_de_funcao = 0;
+static unsigned efeitos_funcao_atual = 0;
+static int escopo_funcao_atual = 0;
+static int dentro_de_teste = 0;
 
 static TipoInfo tipo_vazio(void) {
     TipoInfo t;
@@ -273,6 +289,10 @@ void semantico_resetar_erros(void) {
     funcao_atual[0] = '\0';
     retorno_atual = tipo_vazio();
     dentro_de_funcao = 0;
+    efeitos_funcao_atual = 0;
+    escopo_funcao_atual = 0;
+    dentro_de_teste = 0;
+    qtd_emprestimos_ativos = 0;
     semantico_instalar_nativas();
 }
 
@@ -296,7 +316,11 @@ int semantico_entrar_escopo(void) {
 }
 
 void semantico_sair_escopo(void) {
-    if (qtd_escopos > 0) qtd_escopos--;
+    if (qtd_escopos > 0) {
+        int saindo = pilha_escopos[qtd_escopos - 1].id;
+        semantico_devolver_emprestimos_do_escopo(saindo);
+        qtd_escopos--;
+    }
 }
 
 int semantico_escopo_atual(void) {
@@ -353,6 +377,8 @@ void semantico_declarar(const char* nome, TipoInfo info, int linha) {
     tabela[qtd_simbolos].info = info;
     tabela[qtd_simbolos].escopo = escopo;
     tabela[qtd_simbolos].linha = linha > 0 ? linha : linha_atual;
+    tabela[qtd_simbolos].qtd_emprestimos = 0;
+    tabela[qtd_simbolos].movido = 0;
     qtd_simbolos++;
 
     #ifdef DEBUG
@@ -463,7 +489,10 @@ int semantico_validar_identificador(const char* nome, int linha) {
         strcmp(nome, "exibir_alerta") == 0 || strcmp(nome, "lp_exibir_alerta") == 0) {
         return 1;
     }
-    if (semantico_existe_nome(nome)) return 1;
+    if (semantico_existe_nome(nome)) {
+        semantico_validar_uso_seguro(nome, linha);
+        return 1;
+    }
 
     semantico_erro(linha > 0 ? linha : linha_atual, 0, "SEM003",
                    "identificador '%s' nao declarado", nome);
@@ -564,20 +593,25 @@ TipoInfo semantico_validar_campo(const char* nome_var, const char* nome_campo, i
 /* --- Funcoes --- */
 
 void semantico_instalar_nativas(void) {
-    struct { const char* nome; TipoInfo retorno; int n; TipoInfo params[3]; } nativas[] = {
-        {"ligar",          semantico_tipo_primitivo(TOKEN_VAZIO), 1, {semantico_tipo_inteiro()}},
-        {"desligar",       semantico_tipo_primitivo(TOKEN_VAZIO), 1, {semantico_tipo_inteiro()}},
-        {"esperar",        semantico_tipo_primitivo(TOKEN_VAZIO), 1, {semantico_tipo_inteiro()}},
-        {"lp_exibir_alerta", semantico_tipo_primitivo(TOKEN_VAZIO), 1, {semantico_tipo_cadeia()}},
-        {"tamanho_texto",  semantico_tipo_inteiro(),              1, {semantico_tipo_cadeia()}},
-        {"juntar",         semantico_tipo_cadeia(),              2, {semantico_tipo_cadeia(), semantico_tipo_cadeia()}},
-        {"iguais",         semantico_tipo_logico(),               2, {semantico_tipo_cadeia(), semantico_tipo_cadeia()}},
-        {"valor_absoluto", semantico_tipo_inteiro(),              1, {semantico_tipo_inteiro()}},
-        {"raiz",           semantico_tipo_real(),                 1, {semantico_tipo_real()}},
-        {"potencia",       semantico_tipo_real(),                 2, {semantico_tipo_real(), semantico_tipo_inteiro()}},
-        {"arredondar",     semantico_tipo_inteiro(),              1, {semantico_tipo_real()}},
-        {"inteiro_para_cadeia", semantico_tipo_cadeia(),          1, {semantico_tipo_inteiro()}},
-        {"real_para_cadeia",    semantico_tipo_cadeia(),          1, {semantico_tipo_real()}},
+    struct { const char* nome; TipoInfo retorno; int n; TipoInfo params[3]; unsigned efeitos; } nativas[] = {
+        {"ligar",          semantico_tipo_primitivo(TOKEN_VAZIO), 1, {semantico_tipo_inteiro()}, EFX_HARDWARE},
+        {"desligar",       semantico_tipo_primitivo(TOKEN_VAZIO), 1, {semantico_tipo_inteiro()}, EFX_HARDWARE},
+        {"esperar",        semantico_tipo_primitivo(TOKEN_VAZIO), 1, {semantico_tipo_inteiro()}, EFX_RELOGIO | EFX_HARDWARE},
+        {"lp_exibir_alerta", semantico_tipo_primitivo(TOKEN_VAZIO), 1, {semantico_tipo_cadeia()}, EFX_IO},
+        {"tamanho_texto",  semantico_tipo_inteiro(),              1, {semantico_tipo_cadeia()}, 0},
+        {"juntar",         semantico_tipo_cadeia(),              2, {semantico_tipo_cadeia(), semantico_tipo_cadeia()}, 0},
+        {"iguais",         semantico_tipo_logico(),               2, {semantico_tipo_cadeia(), semantico_tipo_cadeia()}, 0},
+        {"valor_absoluto", semantico_tipo_inteiro(),              1, {semantico_tipo_inteiro()}, 0},
+        {"raiz",           semantico_tipo_real(),                 1, {semantico_tipo_real()}, 0},
+        {"potencia",       semantico_tipo_real(),                 2, {semantico_tipo_real(), semantico_tipo_inteiro()}, 0},
+        {"arredondar",     semantico_tipo_inteiro(),              1, {semantico_tipo_real()}, 0},
+        {"inteiro_para_cadeia", semantico_tipo_cadeia(),          1, {semantico_tipo_inteiro()}, 0},
+        {"real_para_cadeia",    semantico_tipo_cadeia(),          1, {semantico_tipo_real()}, 0},
+        {"agora",          semantico_tipo_inteiro(),              0, {}, EFX_RELOGIO},
+        {"ler_arquivo",    semantico_tipo_cadeia(),              1, {semantico_tipo_cadeia()}, EFX_FS},
+        {"escrever_arquivo", semantico_tipo_primitivo(TOKEN_VAZIO), 2, {semantico_tipo_cadeia(), semantico_tipo_cadeia()}, EFX_FS},
+        {"requisitar",     semantico_tipo_cadeia(),              1, {semantico_tipo_cadeia()}, EFX_REDE},
+        {"aleatorio",      semantico_tipo_inteiro(),              0, {}, EFX_ALEATORIO},
     };
     for (size_t i = 0; i < sizeof(nativas) / sizeof(nativas[0]); i++) {
         FuncaoInfo f;
@@ -587,6 +621,7 @@ void semantico_instalar_nativas(void) {
         f.n_params = nativas[i].n;
         for (int p = 0; p < nativas[i].n; p++) f.params[p] = nativas[i].params[p];
         f.eh_nativa = 1;
+        f.efeitos = nativas[i].efeitos;
         semantico_registrar_funcao(f);
     }
 }
@@ -675,6 +710,7 @@ TipoInfo semantico_validar_chamada(const char* nome, int n_args, const TipoInfo*
         return semantico_tipo_erro();
     }
     FuncaoInfo* f = &funcoes[idx];
+    semantico_validar_efeito(f->efeitos, linha);
     if (n_args != f->n_params) {
         semantico_erro(linha > 0 ? linha : linha_atual, coluna_atual, "SEM008",
                        "funcao '%s' espera %d argumento(s), mas recebeu %d", f->nome, f->n_params, n_args);
@@ -692,6 +728,22 @@ TipoInfo semantico_validar_chamada(const char* nome, int n_args, const TipoInfo*
                                i + 1, f->nome, semantico_tipo_para_texto(f->params[i]),
                                semantico_tipo_para_texto(args[i]));
             }
+            if (f->params[i].tem_refinamento) {
+                TipoInfo param = f->params[i];
+                TipoInfo arg = args[i];
+                int ok = 0;
+                if (arg.tem_valor_constante) {
+                    ok = semantico_valor_satisfeito(param, arg.valor_constante);
+                } else if (arg.tem_refinamento &&
+                           arg.ref_min >= param.ref_min && arg.ref_max <= param.ref_max) {
+                    ok = 1;
+                }
+                if (!ok) {
+                    semantico_erro(linha > 0 ? linha : linha_atual, coluna_atual, "REF003",
+                                   "argumento %d de '%s' nao satisfaz o refinamento (%g..%g)",
+                                   i + 1, f->nome, param.ref_min, param.ref_max);
+                }
+            }
         }
     }
     return f->retorno;
@@ -702,12 +754,17 @@ void semantico_iniciar_funcao(const char* nome) {
     funcao_atual[sizeof(funcao_atual) - 1] = '\0';
     dentro_de_funcao = 1;
     retorno_atual = semantico_obter_funcao(nome);
+    FuncaoInfo* f = semantico_obter_funcao_mutavel(nome);
+    efeitos_funcao_atual = f ? f->efeitos : 0;
+    escopo_funcao_atual = semantico_escopo_atual();
 }
 
 void semantico_finalizar_funcao(void) {
     dentro_de_funcao = 0;
     funcao_atual[0] = '\0';
     retorno_atual = tipo_vazio();
+    efeitos_funcao_atual = 0;
+    escopo_funcao_atual = 0;
 }
 
 int semantico_dentro_funcao(void) {
@@ -740,6 +797,23 @@ void semantico_validar_retorno(TipoInfo valor, int linha) {
 
 /* --- Regras de operadores --- */
 
+static TipoInfo propagar_constante(TipoInfo resultado, TipoInfo esq, TipoInfo dir, TipoToken op) {
+    if (resultado.tipo == TOKEN_ERRO || !esq.tem_valor_constante || !dir.tem_valor_constante)
+        return resultado;
+    double a = esq.valor_constante;
+    double b = dir.valor_constante;
+    switch (op) {
+        case TOKEN_MAIS: resultado.valor_constante = a + b; break;
+        case TOKEN_MENOS: resultado.valor_constante = a - b; break;
+        case TOKEN_ASTERISCO: resultado.valor_constante = a * b; break;
+        case TOKEN_BARRA: if (b == 0) return resultado; resultado.valor_constante = a / b; break;
+        case TOKEN_PERCENTUAL: if ((int)b == 0) return resultado; resultado.valor_constante = (double)((int)a % (int)b); break;
+        default: return resultado;
+    }
+    resultado.tem_valor_constante = 1;
+    return resultado;
+}
+
 TipoInfo semantico_inferir_operacao(TipoInfo esq, TipoInfo dir, TipoToken op, int linha) {
     int erro_operando = (esq.tipo == TOKEN_ERRO || dir.tipo == TOKEN_ERRO);
     if (erro_operando) return semantico_tipo_erro();
@@ -747,8 +821,9 @@ TipoInfo semantico_inferir_operacao(TipoInfo esq, TipoInfo dir, TipoToken op, in
     switch (op) {
         case TOKEN_MAIS:
             if (semantico_eh_numerico(esq) && semantico_eh_numerico(dir)) {
-                return (esq.tipo == TOKEN_REAL || dir.tipo == TOKEN_REAL)
+                TipoInfo r = (esq.tipo == TOKEN_REAL || dir.tipo == TOKEN_REAL)
                     ? semantico_tipo_real() : semantico_tipo_inteiro();
+                return propagar_constante(r, esq, dir, op);
             }
             if (esq.tipo == TOKEN_CADEIA && dir.tipo == TOKEN_CADEIA)
                 return semantico_tipo_cadeia();
@@ -765,8 +840,9 @@ TipoInfo semantico_inferir_operacao(TipoInfo esq, TipoInfo dir, TipoToken op, in
         case TOKEN_ASTERISCO_IGUAL:
         case TOKEN_BARRA_IGUAL:
             if (semantico_eh_numerico(esq) && semantico_eh_numerico(dir)) {
-                return (esq.tipo == TOKEN_REAL || dir.tipo == TOKEN_REAL)
+                TipoInfo r = (esq.tipo == TOKEN_REAL || dir.tipo == TOKEN_REAL)
                     ? semantico_tipo_real() : semantico_tipo_inteiro();
+                return propagar_constante(r, esq, dir, op);
             }
             semantico_erro(linha, coluna_atual, "SEM011",
                            "operador aritmetico nao suportado entre %s e %s",
@@ -776,7 +852,7 @@ TipoInfo semantico_inferir_operacao(TipoInfo esq, TipoInfo dir, TipoToken op, in
         case TOKEN_PERCENTUAL:
         case TOKEN_PERCENTUAL_IGUAL:
             if (esq.tipo == TOKEN_INTEIRO && dir.tipo == TOKEN_INTEIRO)
-                return semantico_tipo_inteiro();
+                return propagar_constante(semantico_tipo_inteiro(), esq, dir, op);
             semantico_erro(linha, coluna_atual, "SEM011",
                            "operador '%%' exige operandos inteiros, obtidos %s e %s",
                            semantico_tipo_para_texto(esq), semantico_tipo_para_texto(dir));
@@ -839,4 +915,159 @@ TipoInfo semantico_expr_resultado_desde(int marcador) {
 TipoInfo semantico_ultimo_tipo_expr(void) {
     if (qtd_expr <= 0) return semantico_tipo_erro();
     return pilha_expr[qtd_expr - 1];
+}
+
+/* --- Efeitos tipados --- */
+
+void semantico_efeitos_declarar(unsigned mascara) {
+    FuncaoInfo* f = semantico_obter_funcao_mutavel(funcao_atual);
+    if (f) f->efeitos = mascara;
+    efeitos_funcao_atual = mascara;
+}
+
+unsigned semantico_efeitos_funcao_atual(void) {
+    return efeitos_funcao_atual;
+}
+
+void semantico_entrar_teste(void) {
+    dentro_de_teste = 1;
+}
+
+void semantico_sair_teste(void) {
+    dentro_de_teste = 0;
+}
+
+int semantico_dentro_teste(void) {
+    return dentro_de_teste;
+}
+
+void semantico_validar_efeito(unsigned necessario, int linha) {
+    if (!necessario || dentro_de_teste) return;
+    /* 'inicio' e o ponto de entrada e assume implicitamente todos os efeitos. */
+    if (!dentro_de_funcao || strcmp(funcao_atual, "inicio") == 0) return;
+    /* E/S e ambiente; o restante exige declaracao explicitaa via 'efeitos'. */
+    necessario &= ~EFX_IO;
+    unsigned faltando = necessario & ~efeitos_funcao_atual;
+    if (faltando) {
+        semantico_erro(linha > 0 ? linha : linha_atual, 0, "EFX001",
+                       "efeito(s) nao declarado(s) '%s' na funcao '%s' (use 'efeitos %s')",
+                       efeitos_para_texto(faltando), funcao_atual, efeitos_para_texto(faltando));
+    }
+}
+
+/* --- Ownership e emprestimos --- */
+
+static int indice_simbolo_mutavel(const char* nome) {
+    return nome ? indice_simbolo_visivel(nome) : -1;
+}
+
+void semantico_validar_uso_seguro(const char* nome, int linha) {
+    int idx = indice_simbolo_mutavel(nome);
+    if (idx >= 0 && tabela[idx].movido) {
+        semantico_erro(linha > 0 ? linha : linha_atual, 0, "OWN001",
+                       "uso de '%s' apos transferencia de propriedade (mover)", nome);
+    }
+}
+
+void semantico_validar_mutacao_segura(const char* nome, int linha) {
+    int idx = indice_simbolo_mutavel(nome);
+    if (idx < 0) return;
+    semantico_validar_uso_seguro(nome, linha);
+    if (tabela[idx].qtd_emprestimos > 0) {
+        semantico_erro(linha > 0 ? linha : linha_atual, 0, "OWN002",
+                       "nao e permitido mutar '%s' enquanto existem %d emprestimo(s) ativo(s)",
+                       nome, tabela[idx].qtd_emprestimos);
+    }
+}
+
+void semantico_mover(const char* nome, int linha) {
+    int idx = indice_simbolo_mutavel(nome);
+    if (idx < 0) {
+        semantico_erro(linha > 0 ? linha : linha_atual, 0, "SEM003",
+                       "identificador '%s' nao declarado", nome ? nome : "<desconhecido>");
+        return;
+    }
+    semantico_validar_uso_seguro(nome, linha);
+    if (tabela[idx].info.eh_constante) {
+        semantico_erro(linha > 0 ? linha : linha_atual, 0, "SEM016",
+                       "nao e permitido mover a constante '%s'", nome);
+        return;
+    }
+    if (tabela[idx].qtd_emprestimos > 0) {
+        semantico_erro(linha > 0 ? linha : linha_atual, 0, "OWN003",
+                       "nao e permitido mover '%s' enquanto existem emprestimo(s) ativo(s)", nome);
+        return;
+    }
+    tabela[idx].movido = 1;
+}
+
+void semantico_emprestar(const char* nome, int linha) {
+    int idx = indice_simbolo_mutavel(nome);
+    if (idx < 0) {
+        semantico_erro(linha > 0 ? linha : linha_atual, 0, "SEM003",
+                       "identificador '%s' nao declarado", nome ? nome : "<desconhecido>");
+        return;
+    }
+    semantico_validar_uso_seguro(nome, linha);
+    if (tabela[idx].qtd_emprestimos >= 64) return;
+    tabela[idx].qtd_emprestimos++;
+    if (qtd_emprestimos_ativos < MAX_EMPRESTIMOS) {
+        strncpy(emprestimos[qtd_emprestimos_ativos].nome, nome,
+                sizeof(emprestimos[qtd_emprestimos_ativos].nome) - 1);
+        emprestimos[qtd_emprestimos_ativos].nome[sizeof(emprestimos[qtd_emprestimos_ativos].nome) - 1] = '\0';
+        emprestimos[qtd_emprestimos_ativos].escopo = semantico_escopo_atual();
+        emprestimos[qtd_emprestimos_ativos].linha = linha > 0 ? linha : linha_atual;
+        qtd_emprestimos_ativos++;
+    }
+}
+
+void semantico_devolver_emprestimos_do_escopo(int escopo) {
+    int restante = 0;
+    for (int i = 0; i < qtd_emprestimos_ativos; i++) {
+        if (emprestimos[i].escopo == escopo) {
+            int idx = indice_simbolo_visivel(emprestimos[i].nome);
+            if (idx >= 0 && tabela[idx].qtd_emprestimos > 0) tabela[idx].qtd_emprestimos--;
+        } else {
+            emprestimos[restante++] = emprestimos[i];
+        }
+    }
+    qtd_emprestimos_ativos = restante;
+}
+
+void semantico_validar_retorno_emprestimo(const char* nome, int linha) {
+    int idx = indice_simbolo_mutavel(nome);
+    if (idx < 0) return;
+    if (dentro_de_funcao && tabela[idx].escopo >= escopo_funcao_atual) {
+        semantico_erro(linha > 0 ? linha : linha_atual, 0, "OWN004",
+                       "nao e permitido retornar referencia a variavel local '%s'", nome);
+    }
+}
+
+/* --- Tipos de refinamento --- */
+
+TipoInfo semantico_refinar(TipoInfo base, double minimo, double maximo) {
+    base.tem_refinamento = 1;
+    base.ref_min = minimo;
+    base.ref_max = maximo;
+    return base;
+}
+
+int semantico_valor_satisfeito(TipoInfo info, double valor) {
+    return !info.tem_refinamento || (valor >= info.ref_min && valor <= info.ref_max);
+}
+
+int semantico_precisa_guarda(TipoInfo destino, TipoInfo origem) {
+    return destino.tem_refinamento && !origem.tem_valor_constante;
+}
+
+void semantico_validar_refinamento(TipoInfo destino, TipoInfo origem,
+                                  const char* contexto, const char* codigo, int linha) {
+    if (!destino.tem_refinamento || !origem.tem_valor_constante) return;
+    if (semantico_valor_satisfeito(destino, origem.valor_constante)) return;
+    semantico_erro(linha > 0 ? linha : linha_atual, 0,
+                   codigo ? codigo : "REF001",
+                   "valor %g viola o refinamento de '%s' (%g..%g) em %s",
+                   origem.valor_constante, contexto ? contexto : "<expressao>",
+                   destino.ref_min, destino.ref_max,
+                   contexto ? contexto : "expressao");
 }

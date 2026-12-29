@@ -21,6 +21,8 @@ void traduzir_declaracao_variavel_constante(int eh_constante);
 TipoInfo traduzir_declaracao_variavel_opcao(int eh_constante, int registrar_simbolo);
 TipoInfo traduzir_acesso_identificador(const char* nome, int linha);
 TipoInfo traduzir_tipo_acesso(const char* nome, TipoInfo base);
+void traduzir_refinamento_opcional(TipoInfo* info);
+void traduzir_guarda_refinamento(TipoInfo info, const char* nome, int linha);
 
 // --- MODULO: EXPRESSOES (tradutor_expressao.c) ---
 void traduzir_expressao_ate(TipoToken limitador);

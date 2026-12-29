@@ -27,4 +27,8 @@ int arredondar(double x);
 char* inteiro_para_cadeia(int n);
 char* real_para_cadeia(double x);
 
+/* Verificacao de tipos de refinamento em tempo de execução */
+void lp_verificar_refinamento(double valor, double minimo, double maximo,
+                             const char* nome, int linha);
+
 #endif

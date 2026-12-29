@@ -52,7 +52,7 @@ for source in tests/*.lp; do
 
         if tem_inicio "$source" && { ! usa_stdin "$source" || [ -f "tests/entradas/$base.in" ]; }; then
             compiled=0
-            if gcc -Wall -Wextra -Iinclude "tests/gerados/$base.c" src/biblioteca_padrao.c \
+            if gcc -Wall -Wextra -Iinclude "tests/gerados/$base.c" src/biblioteca_padrao.c src/lp_gc.c src/servicos.c \
                 -lm -o "tests/gerados/$base.bin" 2>/dev/null; then
                 compiled=1
             fi

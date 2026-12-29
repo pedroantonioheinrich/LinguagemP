@@ -4,16 +4,10 @@
 #include <unistd.h>
 #include <math.h>
 #include "biblioteca_padrao.h"
+#include "lp_gc.h"
 
 char* lp_juntar(const char* destino, const char* origem) {
-    const char* a = destino ? destino : "";
-    const char* b = origem ? origem : "";
-    size_t n = strlen(a) + strlen(b) + 1;
-    char* resultado = (char*)malloc(n);
-    if (!resultado) return (char*)a;
-    memcpy(resultado, a, strlen(a));
-    memcpy(resultado + strlen(a), b, strlen(b) + 1);
-    return resultado;
+    return lp_gc_concatenar_texto(destino, origem);
 }
 
 void ligar(int pino) {
@@ -41,12 +35,8 @@ double ler_numero(void) {
 void ler_dados(char** destino) {
     char tmp[256];
     if (destino && scanf(" %255s", tmp) == 1) {
-        size_t len = strlen(tmp) + 1;
-        char* copia = (char*)malloc(len);
-        if (copia) {
-            memcpy(copia, tmp, len);
-            *destino = copia;
-        }
+        char* copia = lp_gc_duplicar_texto(tmp);
+        if (copia) *destino = copia;
     }
 }
 
@@ -71,15 +61,23 @@ int arredondar(double x) {
 }
 
 char* inteiro_para_cadeia(int n) {
-    char* buffer = (char*)malloc(32);
-    if (!buffer) return "";
-    snprintf(buffer, 32, "%d", n);
-    return buffer;
+    char tmp[32];
+    snprintf(tmp, sizeof(tmp), "%d", n);
+    return lp_gc_duplicar_texto(tmp);
 }
 
 char* real_para_cadeia(double x) {
-    char* buffer = (char*)malloc(64);
-    if (!buffer) return "";
-    snprintf(buffer, 64, "%g", x);
-    return buffer;
+    char tmp[64];
+    snprintf(tmp, sizeof(tmp), "%g", x);
+    return lp_gc_duplicar_texto(tmp);
+}
+
+void lp_verificar_refinamento(double valor, double minimo, double maximo,
+                             const char* nome, int linha) {
+    if (valor < minimo || valor > maximo) {
+        fprintf(stderr,
+                "Erro Semantico [REF005] linha %d: valor %g viola o refinamento de '%s' (%g..%g)\n",
+                linha > 0 ? linha : 0, valor, nome ? nome : "<expressao>", minimo, maximo);
+        exit(1);
+    }
 }

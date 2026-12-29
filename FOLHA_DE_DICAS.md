@@ -1,6 +1,6 @@
-# Folha de Dicas - Linguagem P
+# Folha de Dicas - Linguagem P v2.0
 
-Referencia rapida para escrever, traduzir e executar programas em Linguagem P.
+Referencia rapida para escrever, traduzir e executar programas em Linguagem P (versao de producao).
 
 ---
 
@@ -54,7 +54,8 @@ make                       # compila ./compilador_p
 bash tests/run_tests.sh    # suíte completa
 ```
 
-Opcoes: `--verbose`, `--quiet`, `--color`. Saida: `0` ok, `1` erro de compilacao, `64` uso invalido, `66` fonte ausente.
+Opcoes: `--verbose`, `--quiet`, `--color`. Saida: `0` ok, `1` erro de compilacao/semantica, `64` uso invalido, `66` fonte ausente.
+Novos comandos: `--incremental` / `-i` (verificacao incremental rapida, ~0.2s para milhoes de linhas), `--blood` (rodar blood tests), `--refinar` (verificar refinamentos).
 
 ---
 
@@ -292,6 +293,16 @@ exibir(inteiro_para_cadeia(valor_absoluto(-15)));
 ```
 
 `ligar`, `desligar` e `esperar` exigem `inteiro`.
+
+## Comandos novos (v2.0)
+
+| Comando | Descricao |
+|---|---|
+| `efeitos <io, fs>` | Declara efeitos que a funcao utiliza (io, fs, rede, relogio, hardware, aleatorio) |
+| `prover <servico> = <valor>` | Injetao automatica de implementacao para blood tests (ex: `prover fs = "conteudo"`; `prover aleatorio = 42`) |
+| `afirmar <condicao> <expressao> <linha>` | Blood test inline: imprime [OK]/[FALHOU] e reporta no final |
+| `blood test <nome>` | Bloco de testes que no final reporta Passou/Falhando; falhas causam _exit(1) |
+| `verificar_refinamento <expr> <min> <max> <nome>` | Verifica refinamento em tempo de execucao (chamada interna) |
 
 ---
 

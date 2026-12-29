@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "tradutores.h"
 #include "lexico.h"
@@ -18,6 +19,48 @@ static TipoInfo tipo_base_de_token(TipoToken tk) {
         case TOKEN_VAZIO: return semantico_tipo_primitivo(TOKEN_VAZIO);
         default: return semantico_tipo_erro();
     }
+}
+
+void traduzir_refinamento_opcional(TipoInfo* info) {
+    if (!info || token_atual.tipo != TOKEN_ABRE_CHAVE) return;
+    int linha = token_atual.linha;
+    proximo();
+    double minimo = 0.0, maximo = 0.0;
+    if (token_atual.tipo == TOKEN_VALOR_INTEIRO || token_atual.tipo == TOKEN_VALOR_REAL) {
+        minimo = atof(token_atual.lexema);
+        proximo();
+    } else {
+        semantico_erro(linha, coluna_atual, "REF001", "limite minimo do refinamento deve ser numerico");
+    }
+    if (token_atual.tipo == TOKEN_PONTO_PONTO) {
+        proximo();
+        if (token_atual.tipo == TOKEN_VALOR_INTEIRO || token_atual.tipo == TOKEN_VALOR_REAL) {
+            maximo = atof(token_atual.lexema);
+            proximo();
+        } else {
+            semantico_erro(linha, coluna_atual, "REF001", "limite maximo do refinamento deve ser numerico");
+        }
+    } else {
+        semantico_erro(linha, coluna_atual, "REF001", "intervalo de refinamento deve usar '..'");
+    }
+    consumir(TOKEN_FECHA_CHAVE, "Esperado '}' no refinamento do tipo");
+    if (minimo > maximo) {
+        semantico_erro(linha, coluna_atual, "REF001", "intervalo de refinamento vazio (%g..%g)", minimo, maximo);
+    }
+    if (info->tipo == TOKEN_INTEIRO || info->tipo == TOKEN_REAL) {
+        *info = semantico_refinar(*info, minimo, maximo);
+    } else {
+        semantico_erro(linha, coluna_atual, "REF001",
+                       "refinamento de intervalo exige tipo numerico (inteiro ou real)");
+    }
+}
+
+void traduzir_guarda_refinamento(TipoInfo info, const char* nome, int linha) {
+    if (!info.tem_refinamento) return;
+    gerador_escrever_formatado(
+        "lp_verificar_refinamento((double)(%s), %g, %g, \"%s\", %d);\n",
+        nome ? nome : "", info.ref_min, info.ref_max, nome ? nome : "<expressao>", linha);
+    formatador_indentar();
 }
 
 TipoInfo traduzir_declaracao_variavel_opcao(int eh_constante, int registrar_simbolo) {
@@ -49,6 +92,8 @@ TipoInfo traduzir_declaracao_variavel_opcao(int eh_constante, int registrar_simb
         info = semantico_tipo_inteiro();
         semantico_erro(linha, coluna_atual, "SEM013", "tipo ausente na declaracao");
     }
+
+    traduzir_refinamento_opcional(&info);
 
     while (token_atual.tipo == TOKEN_ASTERISCO) {
         strcat(tipo_c, "*");
@@ -92,6 +137,8 @@ TipoInfo traduzir_declaracao_variavel_opcao(int eh_constante, int registrar_simb
                            nome_original, semantico_tipo_para_texto(info),
                            semantico_tipo_para_texto(inicializador));
         }
+        semantico_validar_refinamento(info, inicializador, nome_original, "REF001", linha);
+        traduzir_guarda_refinamento(info, nome_original, linha);
     }
     return info;
 }

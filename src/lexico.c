@@ -147,6 +147,22 @@ Token proximo_token(FILE* arquivo) {
             // Suporte a 'usar' para módulos (Teste 68)
             if (strcmp(lexema, "usar") == 0) return criar_token(TOKEN_IDENTIFICADOR, lexema);
 
+            // Palavras-chave da linguagem robusta (ownership, efeitos, blood test, modelos)
+            if (strcmp(lexema, "efeitos") == 0) return criar_token(TOKEN_EFEITOS, lexema);
+            if (strcmp(lexema, "prover") == 0) return criar_token(TOKEN_PROVER, lexema);
+            if (strcmp(lexema, "blood") == 0) return criar_token(TOKEN_BLOOD, lexema);
+            if (strcmp(lexema, "afirmar") == 0) return criar_token(TOKEN_AFIRMAR, lexema);
+            if (strcmp(lexema, "mover") == 0) return criar_token(TOKEN_MOVER, lexema);
+            if (strcmp(lexema, "emprestar") == 0) return criar_token(TOKEN_EMPRESTAR, lexema);
+            if (strcmp(lexema, "unsafe") == 0) return criar_token(TOKEN_UNSAFE, lexema);
+            if (strcmp(lexema, "modelo") == 0) return criar_token(TOKEN_MODELO, lexema);
+            if (strcmp(lexema, "estado") == 0) return criar_token(TOKEN_ESTADO, lexema);
+            if (strcmp(lexema, "transicao") == 0) return criar_token(TOKEN_TRANSICAO, lexema);
+            if (strcmp(lexema, "quando") == 0) return criar_token(TOKEN_QUANDO, lexema);
+            if (strcmp(lexema, "invariante") == 0) return criar_token(TOKEN_INVARIANTE, lexema);
+            if (strcmp(lexema, "verificar") == 0) return criar_token(TOKEN_VERIFICAR, lexema);
+            if (strcmp(lexema, "em") == 0) return criar_token(TOKEN_EM, lexema);
+
             return criar_token(TOKEN_IDENTIFICADOR, lexema);
         }
 
@@ -162,9 +178,16 @@ Token proximo_token(FILE* arquivo) {
                 if (isdigit(c)) {
                     if (i < 255) lexema[i++] = (char)c;
                 } else if (c == '.' && pontos == 0) {
-                    eh_real = 1;
-                    pontos++;
-                    if (i < 255) lexema[i++] = '.';
+                    int depois_ponto = ler_c(arquivo);
+                    devolver_c(depois_ponto, arquivo);
+                    if (isdigit(depois_ponto)) {
+                        eh_real = 1;
+                        pontos++;
+                        if (i < 255) lexema[i++] = '.';
+                    } else {
+                        devolver_c(c, arquivo);
+                        break;
+                    }
                 } else {
                     devolver_c(c, arquivo);
                     break;
@@ -239,7 +262,10 @@ Token proximo_token(FILE* arquivo) {
                 if ((c = ler_c(arquivo)) == '=') return criar_token(TOKEN_PERCENTUAL_IGUAL, "%= ");
                 devolver_c(c, arquivo);
                 return criar_token(TOKEN_PERCENTUAL, "%");
-            case '.': return criar_token(TOKEN_PONTO, ".");
+            case '.':
+                if ((c = ler_c(arquivo)) == '.') return criar_token(TOKEN_PONTO_PONTO, "..");
+                devolver_c(c, arquivo);
+                return criar_token(TOKEN_PONTO, ".");
             case ',': return criar_token(TOKEN_VIRGULA, ",");
             case ';': return criar_token(TOKEN_PONTO_VIRGULA, ";");
             case ':': return criar_token(TOKEN_DOIS_PONTOS, ":");
@@ -287,6 +313,21 @@ const char* tipo_token_para_string(TipoToken tipo) {
         case TOKEN_LER: return "ler";
         case TOKEN_VERDADEIRO: return "verdadeiro";
         case TOKEN_FALSO: return "falso";
+        case TOKEN_EFEITOS: return "efeitos";
+        case TOKEN_PROVER: return "prover";
+        case TOKEN_BLOOD: return "blood";
+        case TOKEN_AFIRMAR: return "afirmar";
+        case TOKEN_MOVER: return "mover";
+        case TOKEN_EMPRESTAR: return "emprestar";
+        case TOKEN_UNSAFE: return "unsafe";
+        case TOKEN_MODELO: return "modelo";
+        case TOKEN_ESTADO: return "estado";
+        case TOKEN_TRANSICAO: return "transicao";
+        case TOKEN_QUANDO: return "quando";
+        case TOKEN_INVARIANTE: return "invariante";
+        case TOKEN_VERIFICAR: return "verificar";
+        case TOKEN_EM: return "em";
+        case TOKEN_PONTO_PONTO: return "..";
         case TOKEN_IDENTIFICADOR: return "IDENTIFICADOR";
         case TOKEN_VALOR_INTEIRO: return "VALOR_INTEIRO";
         case TOKEN_VALOR_REAL: return "VALOR_REAL";

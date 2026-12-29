@@ -6,6 +6,8 @@
 
 // Biblioteca padrao da Linguagem P
 #include "biblioteca_padrao.h"
+#include "lp_gc.h"
+#include "servicos.h"
 
 double calcular_dobro(double n) {
     return n * 2;

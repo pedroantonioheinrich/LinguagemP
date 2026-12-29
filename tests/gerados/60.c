@@ -6,6 +6,8 @@
 
 // Biblioteca padrao da Linguagem P
 #include "biblioteca_padrao.h"
+#include "lp_gc.h"
+#include "servicos.h"
 
 void verificar_status(double temp) {
     if (temp >= 40.0) {

@@ -115,7 +115,7 @@ int main(int argc, char* argv[]) {
         const char* binario = strcmp(comando, "-r") == 0 ? "temp_exec" : "programa";
         char cmd[512];
         snprintf(cmd, sizeof(cmd),
-                 "gcc -Wall -Wextra -Iinclude codigo_gerado.c src/biblioteca_padrao.c -lm -o %s",
+                 "gcc -Wall -Wextra -Iinclude codigo_gerado.c src/biblioteca_padrao.c src/lp_gc.c src/servicos.c -lm -o %s",
                  binario);
         if (system(cmd) != 0) return LP_EXIT_ERROR;
 

@@ -2,6 +2,7 @@
 #define SEMANTICO_H
 
 #include "lexico.h"
+#include "efeitos.h"
 
 /* --- Descricao de tipo usada pela analise semantica --- */
 typedef struct {
@@ -10,6 +11,11 @@ typedef struct {
     int dimensoes;              /* Quantidade de colchetes na declaracao */
     int nivel_ponteiro;         /* Quantidade de '*' na declaracao */
     int eh_constante;           /* Declarado com 'constante' */
+    int tem_refinamento;        /* Restricao de intervalo {min..max} */
+    double ref_min;
+    double ref_max;
+    int tem_valor_constante;    /* Valor numerico conhecido em tempo de compilacao */
+    double valor_constante;
 } TipoInfo;
 
 /* --- Informacoes de funcao (usuario ou nativa) --- */
@@ -20,6 +26,7 @@ typedef struct {
     TipoInfo params[16];
     int eh_nativa;
     int linha;
+    unsigned efeitos;           /* Mascara EFX_* declarada pela funcao */
 } FuncaoInfo;
 
 /* --- Controle de diagnostico e fonte --- */
@@ -95,5 +102,28 @@ int semantico_expr_marcar(void);
 void semantico_expr_empilhar(TipoInfo info);
 TipoInfo semantico_expr_resultado_desde(int marcador);
 TipoInfo semantico_ultimo_tipo_expr(void);
+
+/* --- Efeitos tipados --- */
+void semantico_efeitos_declarar(unsigned mascara);
+unsigned semantico_efeitos_funcao_atual(void);
+void semantico_validar_efeito(unsigned necessario, int linha);
+void semantico_entrar_teste(void);
+void semantico_sair_teste(void);
+int semantico_dentro_teste(void);
+
+/* --- Ownership e emprestimos (sem lifetimes, sem unsafe) --- */
+void semantico_mover(const char* nome, int linha);
+void semantico_emprestar(const char* nome, int linha);
+void semantico_validar_uso_seguro(const char* nome, int linha);
+void semantico_validar_mutacao_segura(const char* nome, int linha);
+void semantico_validar_retorno_emprestimo(const char* nome, int linha);
+void semantico_devolver_emprestimos_do_escopo(int escopo);
+
+/* --- Tipos de refinamento --- */
+TipoInfo semantico_refinar(TipoInfo base, double minimo, double maximo);
+int semantico_valor_satisfeito(TipoInfo info, double valor);
+void semantico_validar_refinamento(TipoInfo destino, TipoInfo origem,
+                                  const char* contexto, const char* codigo, int linha);
+int semantico_precisa_guarda(TipoInfo destino, TipoInfo origem);
 
 #endif

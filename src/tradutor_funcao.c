@@ -5,6 +5,7 @@
 #include "gerador.h"
 #include "sintatico.h"
 #include "semantico.h"
+#include "efeitos.h"
 
 extern Token token_atual;
 extern int linha_atual;
@@ -52,6 +53,7 @@ void traduzir_declaracao_funcao() {
             strncpy(tipo_ret.tipo_registro, tipo_c, sizeof(tipo_ret.tipo_registro) - 1);
         }
         proximo(); /* consome tipo */
+        traduzir_refinamento_opcional(&tipo_ret);
         while (token_atual.tipo == TOKEN_ASTERISCO) {
             strcat(tipo_c, "*");
             tipo_ret.nivel_ponteiro++;
@@ -81,6 +83,7 @@ void traduzir_declaracao_funcao() {
         TipoInfo tipo_param = tipo_retorno_ou_param(token_atual.tipo, &consumiu);
 
         if (consumiu) {
+            traduzir_refinamento_opcional(&tipo_param);
             strcpy(tipo_p, tipo_param.tipo == TOKEN_INTEIRO ? "int" :
                            tipo_param.tipo == TOKEN_REAL ? "double" :
                            tipo_param.tipo == TOKEN_CADEIA ? "char*" :
@@ -128,6 +131,34 @@ void traduzir_declaracao_funcao() {
 
     gerador_escrever(") ");
     consumir(TOKEN_FECHA_PARENTESES, "Esperado ')' apos parametros");
+
+    if (token_atual.tipo == TOKEN_EFEITOS) {
+        int linha_efeitos = token_atual.linha;
+        proximo();
+        unsigned mascara = 0;
+        while (1) {
+            if (token_atual.tipo != TOKEN_IDENTIFICADOR) {
+                semantico_erro(linha_efeitos, coluna_atual, "EFX002",
+                               "nome de efeito esperado apos 'efeitos'");
+                break;
+            }
+            unsigned efeito = efeitos_do_nome(token_atual.lexema);
+            if (!efeito) {
+                semantico_erro(token_atual.linha, coluna_atual, "EFX002",
+                               "efeito '%s' desconhecido (use io, fs, rede, relogio, hardware ou aleatorio)",
+                               token_atual.lexema);
+            } else {
+                mascara |= efeito;
+            }
+            proximo();
+            if (token_atual.tipo == TOKEN_VIRGULA) { proximo(); continue; }
+            break;
+        }
+        FuncaoInfo* f = semantico_obter_funcao_mutavel(nome_funcao);
+        if (f) f->efeitos = mascara;
+        semantico_efeitos_declarar(mascara);
+    }
+
     bloco();
     gerador_escrever("\n");
     semantico_sair_escopo();

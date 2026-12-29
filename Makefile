@@ -27,6 +27,8 @@ SRCS = $(SRC_DIR)/principal.c \
        $(SRC_DIR)/tradutor_registro.c \
        $(SRC_DIR)/tradutor_funcao.c \
        $(SRC_DIR)/biblioteca_padrao.c \
+       $(SRC_DIR)/lp_gc.c \
+       $(SRC_DIR)/servicos.c \
        $(SRC_DIR)/ast.c \
        $(SRC_DIR)/modulos.c
 

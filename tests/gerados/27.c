@@ -30,7 +30,7 @@ int main() {
     p1.preco = 1200.0;
     printf("--- TESTE 2: REGISTROS E FUNCOES ---");
     printf("Produto:");
-    printf("%g", p1.nome);
+    printf("%s", p1.nome);
     printf("Preco original:");
     printf("%g", p1.preco);
     double preco_final;

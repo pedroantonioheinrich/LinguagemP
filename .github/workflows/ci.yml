@@ -1,0 +1,22 @@
+name: Linguagem P CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar GCC
+        run: sudo apt-get update && sudo apt-get install -y gcc make
+      - name: Compilar compilador
+        run: make clean && make
+      - name: Executar suíte de testes
+        run: bash tests/run_tests.sh
+      - name: Verificar códigos de saída e diagnósticos
+        run: |
+          ./compilador_p --verbose check tests/5.lp 2>&1 | grep -q 'SEM003'
+          ./compilador_p --color check tests/6.lp 2>&1 | grep -q 'SEM009'

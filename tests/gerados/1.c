@@ -21,7 +21,7 @@ int main() {
     int i = 0;
     printf("--- Alunos ---");
     while (i < 2) {
-        printf("%g", turma[i].nome);
+        printf("%s", turma[i].nome);
         printf("%g", turma[i].nota);
         i++;
         

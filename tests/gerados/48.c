@@ -78,20 +78,20 @@ int main() {
     int res;
     res = (10 > 5) && (2 < 4);
     printf("%d", res);
-    res = !(10 == 10);
+    res = (!((10 == 10)));
     printf("%d", res);
     int n;
     n = 10;
     if (n % 2 == 0) {
-        printf("%g", 100);
+        printf("%d", 100);
         
     }
     n = 7;
     switch (n % 2) {
 case 0:
-printf("%g", 0);
+printf("%d", 0);
     case 1:
-printf("%g", 1);
+printf("%d", 1);
     }
 int calc;
     calc = (10 + 5) - (2 * 3);
@@ -110,8 +110,8 @@ int calc;
     printf("%d", m);
     int p;
     p = 50;
-    printf("%g",  - p);
-    printf("%g", 0 % 5);
+    printf("%d",  - p);
+    printf("%d", 0 % 5);
     int total;
     total = 0;
     total += 10;

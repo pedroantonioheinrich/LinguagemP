@@ -33,7 +33,7 @@ int main() {
         printf("Teste 1: Sucesso - Matriz e Pontos validados com 'e'");
         
     }
-    {
+    else {
         printf("Teste 1: Falha");
         
     }

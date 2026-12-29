@@ -11,11 +11,11 @@ int main() {
     int sensor;
     scanf("%d", &sensor);
     if (sensor == 1) {
-        printf("%g", 111);
+        printf("%d", 111);
         
     }
-    {
-        printf("%g", 000);
+    else {
+        printf("%d", 000);
         
     }
     return 0;

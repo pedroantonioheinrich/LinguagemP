@@ -8,7 +8,7 @@
 #include "biblioteca_padrao.h"
 
 void dobrar(int* n) {
-    *n = *n*2;
+    *n = *n * 2;
     
 }
 
@@ -41,16 +41,16 @@ int main() {
     printf("T2 - x alterado via ponteiro (200):");
     printf("%d", x);
     printf("T3 - Valor via desreferencia do ponteiro (200):");
-    printf("%g", *ptr);
+    printf("%d", *ptr);
     int y;
     y = 300;
     ptr = &y;
     printf("T4 - Ponteiro apontando para y (300):");
-    printf("%g", *ptr);
+    printf("%d", *ptr);
     int** pptr;
     pptr = &ptr;
     printf("T5 - Ponteiro duplo (300):");
-    printf("%g", **pptr);
+    printf("%d", **pptr);
     int val;
     val = 50;
     dobrar(&val);
@@ -87,23 +87,23 @@ int main() {
     int* p1;
     p1 = &a;
     printf("T13 - Operacao (*p1 + 5 = 55):");
-    printf("%g", *p1 + 5);
+    printf("%d", *p1 + 5);
     printf("T14 - Multiplicacao vs Ponteiro (50 * 2 = 100):");
-    printf("%g", *p1*2);
+    printf("%d", *p1 * 2);
     printf("T15 - Divisao com ponteiro (50 / 2 = 25):");
-    printf("%g", *p1 / 2);
+    printf("%d", *p1 / 2);
     Item meu_item;
     meu_item.id = 1;
     Item* ptr_item;
     ptr_item = &meu_item;
     printf("T16 - Registro via ponteiro ID (1):");
-    printf("%g", (*ptr_item).id);
+    printf("%d", (*ptr_item).id);
     (*ptr_item).id = 99;
     printf("T17 - Alterar ID via ponteiro (99):");
-    printf("%g", meu_item.id);
+    printf("%d", meu_item.id);
     atualizar_item(&meu_item, 500);
     printf("T18 - Registro via funcao (500):");
-    printf("%g", meu_item.id);
+    printf("%d", meu_item.id);
     meu_item.preco = 1.99;
     printf("T19 - Real no registro (1.99):");
     printf("%g", meu_item.preco);
@@ -115,7 +115,7 @@ int main() {
         interna = 77;
         ptr = &interna;
         printf("T21 - Ponteiro para escopo interno (77):");
-        printf("%g", *ptr);
+        printf("%d", *ptr);
         
     }
     int x_local;
@@ -143,7 +143,7 @@ int main() {
     char** p_str;
     p_str = &nome;
     printf("T32 - Ponteiro para String:");
-    printf("%g", *p_str);
+    printf("%s", *p_str);
     int final;
     final = (10 + *&val) / 2;
     printf("T36 - Expressao mista (30):");

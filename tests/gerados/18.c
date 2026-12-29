@@ -17,7 +17,7 @@ int main() {
                 mat[i][j] = 1;
                 
             }
-            {
+            else {
                 mat[i][j] = 0;
                 
             }

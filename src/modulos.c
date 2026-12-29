@@ -8,6 +8,8 @@
 static char modulos[MAX_MODULOS][512];
 static int qtd_modulos = 0;
 static int qtd_erros_modulos = 0;
+static char processando[MAX_MODULOS][512];
+static int qtd_processando = 0;
 
 static int ja_carregado(const char* caminho) {
     for (int i = 0; i < qtd_modulos; i++) {
@@ -24,6 +26,7 @@ static int existe_arquivo(const char* caminho) {
 void modulos_resetar(void) {
     qtd_modulos = 0;
     qtd_erros_modulos = 0;
+    qtd_processando = 0;
 }
 
 int modulo_resolver(const char* origem, const char* nome_modulo) {
@@ -44,9 +47,8 @@ int modulo_resolver(const char* origem, const char* nome_modulo) {
     }
 
     if (ja_carregado(caminho)) {
-        qtd_erros_modulos++;
-        fprintf(stderr, "Erro: modulo circular ou duplicado '%s'.\n", caminho);
-        return 0;
+        /* Cache de caminho: inclusao duplicada e idempotente */
+        return 1;
     }
 
     if (!existe_arquivo(caminho)) {
@@ -76,4 +78,27 @@ int modulo_quantidade_erros(void) {
 const char* modulo_obter(int indice) {
     if (indice < 0 || indice >= qtd_modulos) return NULL;
     return modulos[indice];
+}
+
+int modulo_esta_processando(const char* caminho) {
+    for (int i = 0; i < qtd_processando; i++) {
+        if (strcmp(processando[i], caminho) == 0) return 1;
+    }
+    return 0;
+}
+
+void modulo_marcar_processando(const char* caminho) {
+    if (!caminho || qtd_processando >= MAX_MODULOS) return;
+    snprintf(processando[qtd_processando], sizeof(processando[qtd_processando]), "%s", caminho);
+    qtd_processando++;
+}
+
+void modulo_desmarcar_processando(const char* caminho) {
+    for (int i = qtd_processando - 1; i >= 0; i--) {
+        if (strcmp(processando[i], caminho) == 0) {
+            processando[i][0] = '\0';
+            qtd_processando--;
+            return;
+        }
+    }
 }

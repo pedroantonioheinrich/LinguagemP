@@ -38,12 +38,12 @@ int main() {
     ponto.x = grade[0][0];
     ponto.y = grade[2][2];
     printf("Coordenada X do registro:");
-    printf("%g", ponto.x);
+    printf("%d", ponto.x);
     if (grade[2][2] > 5) {
         printf("O ultimo elemento eh maior que 5");
         
     }
-    {
+    else {
         printf("O ultimo elemento eh pequeno");
         
     }

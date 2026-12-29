@@ -12,7 +12,7 @@ int main() {
     senha_correta = "p123";
     char* tentativa;
     printf("Digite a senha:");
-    ler_dados(tentativa);
+    ler_dados(&tentativa);
     if (iguais(tentativa, senha_correta)) {
         char* msg;
         msg = "Bem-vindo";
@@ -20,7 +20,7 @@ int main() {
         printf("%s", msg);
         
     }
-    {
+    else {
         printf("Senha Incorreta!");
         
     }

@@ -1,9 +1,12 @@
 # Executáveis
 lp
 compilador_p
+programa
+tests/gerados/*.bin
 temp_exec
 temp_exec.exe
 *.out
+!tests/saidas/*.out
 
 # Objetos e Temporários
 obj/

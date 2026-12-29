@@ -1,14 +1,27 @@
-funcao inteiro fibonacci(inteiro n) {
-    se (n <= 1) {
-        retorne n;
-    }
-    retorne fibonacci(n - 1) + fibonacci(n - 2);
+// Teste de biblioteca padrao: matematica, conversoes e constantes
+constante inteiro BASE = 2;
+constante real PI = 3.14159;
+
+registro Medida {
+    real valor;
+    cadeia unidade;
+}
+
+funcao real area_circulo(real raio) {
+    retorne PI * potencia(raio, BASE);
 }
 
 inicio() {
-    exibir("--- Sequencia Fibonacci ---");
-    inteiro resultado = fibonacci(10);
-    exibir("O 10o termo eh:");
-    exibir(resultado); 
-    // O resultado deve ser 55
+    exibir(valor_absoluto(-15));
+    exibir(raiz(25.0));
+    exibir(potencia(2.0, 8));
+    exibir(arredondar(3.6));
+    exibir(inteiro_para_cadeia(42));
+    exibir(real_para_cadeia(1.5));
+
+    Medida m;
+    m.valor = area_circulo(2.0);
+    m.unidade = "cm2";
+    exibir(m.unidade);
+    exibir(m.valor);
 }

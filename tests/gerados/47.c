@@ -37,7 +37,7 @@ double area_circulo(double raio) {
 }
 
 void dobrar_reg(Pessoa* p) {
-    (*p).idade = (*p).idade*2;
+    (*p).idade = (*p).idade * 2;
     
 }
 
@@ -55,7 +55,7 @@ int main() {
     printf("T4 - Divisao:");
     printf("%d", b / a);
     printf("T5 - Expressao Complexa:");
-    printf("%g", (a + b) * 2 / 3);
+    printf("%d", (a + b) * 2 / 3);
     double r1;
     r1 = 10.5;
     double r2;
@@ -69,18 +69,18 @@ int main() {
     printf("T8 - Negativos:");
     printf("%d", neg + 100);
     printf("T9 - Modulo (simulado):");
-    printf("%g", 10 - 3);
+    printf("%d", 10 - 3);
     printf("T10 - Atribuicao Multipla:");
     a = b;
     printf("%d", a);
     printf("T11 - Se Verdadeiro:");
     if (a == 20) {
-        printf("%g", 1);
+        printf("%d", 1);
         
     }
     printf("T12 - Se Falso:");
     if (a < 10) {
-        printf("%g", 0);
+        printf("%d", 0);
         
     }
     printf("T13 - Enquanto decremento:");
@@ -94,7 +94,7 @@ int main() {
     printf("T14 - Se encadeado:");
     if (1 > 0) {
         if (2 > 1) {
-            printf("%g", 200);
+            printf("%d", 200);
             
         }
         
@@ -104,35 +104,35 @@ int main() {
     int* ptr;
     ptr = &x;
     printf("T21 - Endereco/Referencia:");
-    printf("%g", *ptr);
+    printf("%d", *ptr);
     *ptr = 150;
     printf("T22 - Alteracao via ponteiro:");
     printf("%d", x);
     int** pptr;
     pptr = &ptr;
     printf("T23 - Ponteiro Duplo:");
-    printf("%g", **pptr);
+    printf("%d", **pptr);
     **pptr = 300;
     printf("T24 - Alteracao via ponteiro duplo:");
     printf("%d", x);
     int* p2;
     p2 = &b;
     printf("T25 - Soma de valores apontados:");
-    printf("%g", *ptr + *p2);
+    printf("%d", *ptr + *p2);
     printf("T26 - Ponteiro e Constante:");
-    printf("%g", *ptr + 50);
+    printf("%d", *ptr + 50);
     printf("T27 - Multiplicacao com Ponteiro:");
-    printf("%g", *ptr*2);
+    printf("%d", *ptr * 2);
     printf("T28 - Ponteiro para Ponteiro soma:");
-    printf("%g", **pptr + 100);
+    printf("%d", **pptr + 100);
     *&x = 500;
     printf("T29 - Desreferencia imediata *&:");
     printf("%d", x);
     int* p_nulo;
     printf("T30 - Ponteiro p2 original:");
-    printf("%g", *p2);
+    printf("%d", *p2);
     printf("T36 - Chamada Funcao Soma:");
-    printf("%g", soma(5, 5));
+    printf("%d", soma(5, 5));
     int n1;
     n1 = 1;
     int n2;
@@ -145,25 +145,25 @@ int main() {
     printf("T39 - Area Circulo (Real):");
     printf("%g", area_circulo(2.0));
     printf("T40 - Funcao com expressao:");
-    printf("%g", soma(a * 2, b));
+    printf("%d", soma(a * 2, b));
     Pessoa p_teste;
     p_teste.id = 1;
     p_teste.idade = 25;
     p_teste.altura = 1.75;
     printf("T51 - Registro Campo Int:");
-    printf("%g", p_teste.id);
+    printf("%d", p_teste.id);
     printf("T52 - Registro Campo Real:");
     printf("%g", p_teste.altura);
     Pessoa* ptr_p;
     ptr_p = &p_teste;
     printf("T53 - Registro via Ponteiro:");
-    printf("%g", (*ptr_p).idade);
+    printf("%d", (*ptr_p).idade);
     (*ptr_p).idade = 30;
     printf("T54 - Alterar campo via ponteiro:");
-    printf("%g", p_teste.idade);
+    printf("%d", p_teste.idade);
     dobrar_reg(&p_teste);
     printf("T55 - Funcao alterando registro:");
-    printf("%g", p_teste.idade);
+    printf("%d", p_teste.idade);
     Item it;
     it.codigo = 999;
     it.preco = 49.90;
@@ -187,11 +187,11 @@ int main() {
     int* p_final;
     p_final = &val;
     printf("T77 - Ponteiro de expressao:");
-    printf("%g", *p_final + 1);
+    printf("%d", *p_final + 1);
     printf("T78 - Fim de bateria...");
     printf("T79 - Teste Real em Expressao:");
     printf("%g", 10.0 / 4.0);
     printf("T80 - Ultimo Teste:");
-    printf("%g", 80);
+    printf("%d", 80);
     
 }

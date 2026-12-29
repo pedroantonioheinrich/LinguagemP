@@ -45,7 +45,7 @@ int main() {
     printf("Contador Global (deve ser 0):");
     printf("%d", contador_global);
     printf("Fibonacci de 7 (deve ser 13):");
-    printf("%g", calcular_fib(7));
+    printf("%d", calcular_fib(7));
     printf("=== FIM DOS TESTES ===");
     
 }

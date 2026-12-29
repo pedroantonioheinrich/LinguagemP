@@ -15,7 +15,7 @@ int main() {
         ligar(LED);
         
     }
-    {
+    else {
         printf("Aguardando...");
         desligar(LED);
         

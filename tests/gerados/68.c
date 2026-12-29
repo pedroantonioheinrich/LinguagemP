@@ -7,6 +7,14 @@
 // Biblioteca padrao da Linguagem P
 #include "biblioteca_padrao.h"
 
+
+// --- Modulo: tests/utils.lp ---
+void exibir_alerta(char* mensagem) {
+    printf("ALERTA:");
+    printf("%s", mensagem);
+    
+}
+
 typedef struct {
 int id;
 char* nome;
@@ -28,7 +36,7 @@ char* obter_status(double saldo) {
         return "Positivo";
         
     }
-    {
+    else {
         return "Negativo";
         
     }
@@ -43,20 +51,20 @@ int main() {
     int resultado = somar(x, y);
     printf("--- Teste Matematica ---");
     printf("%d", resultado);
-    lp_exibir_alerta("Teste de Modulo OK");
+    exibir_alerta("Teste de Modulo OK");
     Usuario p1;
     p1.id = 1;
     p1.nome = "Pedro";
     p1.saldo = 150.50;
     printf("--- Teste Registro ---");
-    printf("%g", p1.nome);
+    printf("%s", p1.nome);
     printf("%g", p1.saldo);
     printf("--- Teste Condicional ---");
     if (p1.saldo > 100) {
         printf("Saldo Rico");
         
     }
-    {
+    else {
         printf("Saldo Pobre");
         
     }

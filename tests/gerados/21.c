@@ -18,8 +18,8 @@ int eh_par(int n) {
 
 int main() {
     printf("10 eh par? (1-Sim, 0-Nao):");
-    printf("%g", eh_par(10));
+    printf("%d", eh_par(10));
     printf("7 eh par? (1-Sim, 0-Nao):");
-    printf("%g", eh_par(7));
+    printf("%d", eh_par(7));
     
 }

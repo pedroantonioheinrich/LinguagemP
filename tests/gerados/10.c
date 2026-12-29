@@ -18,6 +18,6 @@ int fib(int n) {
 
 int main() {
     printf("Fibonacci de 6 (deve ser 8):");
-    printf("%g", fib(6));
+    printf("%d", fib(6));
     
 }

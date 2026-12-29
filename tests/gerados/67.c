@@ -17,8 +17,8 @@ int main() {
     p.x = 100;
     p.y = 200;
     printf("Coordenada X:");
-    printf("%g", p.x);
+    printf("%d", p.x);
     printf("Coordenada Y:");
-    printf("%g", p.y);
+    printf("%d", p.y);
     
 }

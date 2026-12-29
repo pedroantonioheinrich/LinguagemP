@@ -17,6 +17,6 @@ int main() {
     meuCarro.ano = 2025;
     meuCarro.preco = 55000.50;
     printf("Ano do carro:");
-    printf("%g", meuCarro.ano);
+    printf("%d", meuCarro.ano);
     
 }

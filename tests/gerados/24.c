@@ -7,7 +7,15 @@
 // Biblioteca padrao da Linguagem P
 #include "biblioteca_padrao.h"
 
+
+// --- Modulo: tests/utils.lp ---
+void exibir_alerta(char* mensagem) {
+    printf("ALERTA:");
+    printf("%s", mensagem);
+    
+}
+
 int main() {
-    lp_exibir_alerta("Sistema Iniciado!");
+    exibir_alerta("Sistema Iniciado!");
     
 }

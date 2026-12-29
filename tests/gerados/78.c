@@ -32,7 +32,7 @@ int main() {
     for (i = 0; i <= 1; i++) {
         double subtotal = calcular(lista[i]);
         totalGeral = totalGeral + subtotal;
-        printf("%g", lista[i].nome);
+        printf("%s", lista[i].nome);
         printf("Subtotal:");
         printf("%g", subtotal);
         

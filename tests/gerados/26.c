@@ -10,7 +10,7 @@
 int main() {
     char* nome;
     printf("Qual o seu nome?");
-    ler_dados(nome);
+    ler_dados(&nome);
     char* saudacao;
     saudacao = "Ola, ";
     printf("%s", saudacao);

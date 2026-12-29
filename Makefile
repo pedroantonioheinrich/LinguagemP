@@ -5,6 +5,7 @@
 TARGET = compilador_p
 CC = gcc
 CFLAGS = -Wall -Wextra -g -Iinclude
+LDLIBS = -lm
 
 SRC_DIR = src
 OBJ_DIR = obj
@@ -32,7 +33,7 @@ SRCS = $(SRC_DIR)/principal.c \
 OBJS = $(SRCS:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
 
 $(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) -o $@ $^
+	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
 	@echo "------------------------------------------------"
 	@echo "Executável '$(TARGET)' gerado com sucesso."
 	@echo "------------------------------------------------"

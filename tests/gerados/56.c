@@ -17,7 +17,7 @@ int main() {
         printf("Acesso permitido: Adulto na era digital.");
         
     }
-    {
+    else {
         printf("Acesso restrito.");
         
     }

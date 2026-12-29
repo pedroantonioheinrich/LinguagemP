@@ -57,27 +57,49 @@ lp -c seu_arquivo.lp
 
 ```
 
-### 3. Guia de Comandos Rápido
+### 3. Comandos de verificação e build
+
+```bash
+lp check seu_arquivo.lp     # traduz e valida a sintaxe do C gerado
+lp build seu_arquivo.lp     # gera o executavel 'programa'
+lp run seu_arquivo.lp       # traduz, compila e executa
+```
+
+Opções de diagnóstico (podem ser combinadas com qualquer comando):
+
+```bash
+lp --verbose check seu_arquivo.lp   # mostra contexto de escopo/funcao
+lp --quiet check seu_arquivo.lp     # suprime mensagens de erro
+lp --color check seu_arquivo.lp     # destaca erros com cores ANSI
+```
+
+Códigos de saída: `0` sucesso, `1` erro de tradução/semântica/compilação, `64` uso inválido, `66` arquivo fonte inacessível.
+
+### 4. Guia de Comandos Rápido
 
 Esqueceu a sintaxe? Acesse o manual diretamente no seu terminal:
 
 ```bash
 lp-ajuda
-
 ```
 
 ---
 
 ## 🏗️ Recursos e Funcionalidades
 
-A Linguagem P é robusta e validada por uma bateria de **76 testes automatizados**, suportando:
+A Linguagem P é validada por **88 testes automatizados** (77 positivos, dos quais 57 são compilados e executados com comparação de saída esperada, e 11 negativos), suportando:
 
-* **Tipagem Forte:** `inteiro`, `real`, `cadeia` e `logico`.
-* **Vetores (Arrays):** Suporte total a listas de dados indexadas.
-* **Operadores Lógicos:** Expressões complexas com `E`, `OU` e `NAO`.
-* **Estruturas (Registros):** Criação de tipos de dados customizados (equivalente a `struct` em C).
-* **Modularização:** Definição de funções com parâmetros, retorno e recursividade.
-* **Hardware:** Comandos nativos para automação: `ligar(pino)`, `desligar(pino)` e `esperar(ms)`.
+* **Tipagem Forte:** `inteiro`, `real`, `cadeia`, `logico` e `vazio`, com inferência em expressões e validação de atribuições, argumentos e retornos.
+* **Constantes imutáveis:** `constante inteiro LED = 13;` (reatribuição gera erro semântico `SEM016`).
+* **Escopos hierárquicos:** blocos com sombreamento e resolução local → externa.
+* **Vetores e matrizes:** índices `[]` com validação de tipo do índice.
+* **Operadores Lógicos:** expressões complexas com `e`, `ou` e `nao` (ou `&&`, `||`, `!`).
+* **Estruturas (Registros):** tipos customizados, campos validados e ponteiros para registros.
+* **Ponteiros:** `&`, `*`, `->` e `(*u).campo` com validação de níveis e compatibilidade.
+* **Modularização:** funções com parâmetros, retorno e recursividade, além de `usar "modulo.lp"` com carregamento real, cache e detecção de ciclos.
+* **Hardware:** comandos nativos para automação: `ligar(pino)`, `desligar(pino)` e `esperar(ms)` (pino/tempo exigem `inteiro`).
+
+Consulte `STATUS_DO_PROJETO.md` para o progresso detalhado (~89%) e o plano do que resta.
 
 ---
 
@@ -85,23 +107,24 @@ A Linguagem P é robusta e validada por uma bateria de **76 testes automatizados
 
 O pipeline de tradução é dividido em módulos especializados:
 
-1. **Análise Léxica (`lexico.c`):** Geração de tokens.
-2. **Análise Sintática (`sintatico.c`):** Construção da gramática.
-3. **Análise Semântica (`semantico.c`):** Validação de escopo e tipos.
-4. **Tradutores (`tradutor_*.c`):** Módulos específicos para converter lógica P em sintaxe C.
+1. **Análise Léxica (`lexico.c`):** Geração de tokens com linha/coluna.
+2. **Análise Sintática (`sintatico.c`):** Orquestração da gramática, escopos e módulos.
+3. **Análise Semântica (`semantico.c`):** Escopos hierárquicos, tipos, funções, registros e diagnósticos categorizados.
+4. **Tradutores (`tradutor_*.c`):** Conversão de expressões, variáveis, funções, registros, fluxo e E/S para C.
+5. **Gerador (`gerador.c`) e Biblioteca Padrão (`biblioteca_padrao.c`):** Emissão de `codigo_gerado.c` e runtime.
 
 ---
 
 ## 🛠 Desenvolvimento Manual
 
-Para compilar o próprio compilador a partir do código-fonte:
+Para compilar o próprio compilador e rodar a suíte completa:
 
 ```bash
-gcc -Wall -Wextra -g -Iinclude -c src/*.c
-mkdir -p obj && mv *.o obj/
-gcc -o lp obj/*.o
-
+make clean && make
+bash tests/run_tests.sh
 ```
+
+O binário local é `./compilador_p` (equivalente ao `lp` instalado globalmente).
 
 ---
 

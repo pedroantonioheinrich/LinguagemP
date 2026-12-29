@@ -16,6 +16,6 @@ int main() {
     Pessoa p;
     p.nome = "Pedro";
     p.idade = 25;
-    printf("%g", p.nome);
+    printf("%s", p.nome);
     
 }

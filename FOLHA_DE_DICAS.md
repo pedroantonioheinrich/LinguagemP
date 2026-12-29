@@ -39,8 +39,22 @@ real altura = 1.75;
 cadeia nome = "Ana";
 logico ativo = verdadeiro;
 
-constante inteiro LED = 13;
+constante inteiro LED = 13; // imutavel: LED = 20 gera SEM016
 ```
+
+---
+
+## Comandos do compilador
+
+```bash
+make                       # compila ./compilador_p
+./compilador_p check x.lp  # traduz e valida C
+./compilador_p build x.lp  # gera 'programa'
+./compilador_p run x.lp    # traduz, compila e executa
+bash tests/run_tests.sh    # suíte completa
+```
+
+Opcoes: `--verbose`, `--quiet`, `--color`. Saida: `0` ok, `1` erro de compilacao, `64` uso invalido, `66` fonte ausente.
 
 ---
 
@@ -262,15 +276,22 @@ inicio() {
 | `ligar(pino)` | Liga um pino |
 | `desligar(pino)` | Desliga um pino |
 | `esperar(ms)` | Aguarda em milissegundos |
-| `juntar(destino, origem)` | Concatena strings |
+| `juntar(destino, origem)` | Concatena strings (aloca novo buffer) |
 | `iguais(s1, s2)` | Compara strings |
 | `tamanho_texto(cadeia)` | Retorna o tamanho da cadeia |
+| `valor_absoluto(n)` | Valor absoluto de `inteiro` |
+| `raiz(x)` / `potencia(base, exp)` | Raiz e potencia de `real`/`inteiro` |
+| `arredondar(x)` | Arredonda `real` para `inteiro` |
+| `inteiro_para_cadeia(n)` / `real_para_cadeia(x)` | Converte para `cadeia` |
 
 ```lp
 ligar(13);
 esperar(500);
 desligar(13);
+exibir(inteiro_para_cadeia(valor_absoluto(-15)));
 ```
+
+`ligar`, `desligar` e `esperar` exigem `inteiro`.
 
 ---
 
@@ -284,7 +305,7 @@ inicio() {
 }
 ```
 
-O arquivo externo mencionado por `usar` deve conter as declaracoes ou implementacoes necessarias ao programa.
+O arquivo externo mencionado por `usar` e carregado e traduzido antes do programa principal (caminho relativo ao fonte). Funcoes e registros nele declarados ficam disponiveis; inclusoes duplicadas sao idempotentes e ciclos/modulos ausentes geram erro.
 
 ---
 

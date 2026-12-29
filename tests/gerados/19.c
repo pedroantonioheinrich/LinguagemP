@@ -17,7 +17,7 @@ int main() {
             printf("Status: ATIVO");
             
         }
-        {
+        else {
             desligar(LED);
             
         }

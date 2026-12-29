@@ -12,12 +12,12 @@ void verificar_status(double temp) {
         printf("ALERTA: Superaquecimento!");
         
     }
-    {
+    else {
         if (temp < 10.0) {
             printf("ALERTA: Temperatura muito baixa!");
             
         }
-        {
+        else {
             printf("Temperatura normal.");
             
         }

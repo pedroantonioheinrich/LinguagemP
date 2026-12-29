@@ -17,7 +17,7 @@ int main() {
         ligar(cooler);
         
     }
-    {
+    else {
         printf("Temperatura normal.");
         desligar(cooler);
         

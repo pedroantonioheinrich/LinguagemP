@@ -72,7 +72,7 @@ int soma_quadrados(int a, int b) {
 
 int main() {
     printf("T1 - Soma (10+5):");
-    printf("%g", soma(10, 5));
+    printf("%d", soma(10, 5));
     printf("T2 - Real:");
     printf("%g", pi());
     linha();
@@ -82,13 +82,13 @@ int main() {
     printf("%d", x);
     linha();
     printf("T6 - Fatorial de 5 (120):");
-    printf("%g", fatorial(5));
+    printf("%d", fatorial(5));
     printf("T7 - Fibonacci de 6 (8):");
-    printf("%g", fibonacci(6));
+    printf("%d", fibonacci(6));
     linha();
     saudar("Pedro");
     printf("T16 - Soma de Quadrados (3^2 + 4^2 = 25):");
-    printf("%g", soma_quadrados(3, 4));
+    printf("%d", soma_quadrados(3, 4));
     int i;
     i = 0;
     if (i == 0) {
@@ -99,7 +99,7 @@ int main() {
         
     }
     printf("T26 - Expressao em retorno (15):");
-    printf("%g", soma(soma(2, 3), soma(5, 5)));
+    printf("%d", soma(soma(2, 3), soma(5, 5)));
     printf("FIM DOS TESTES TEMA 3");
     
 }

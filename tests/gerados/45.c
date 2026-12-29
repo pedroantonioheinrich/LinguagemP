@@ -14,7 +14,7 @@ int main() {
         printf("Pode dirigir!");
         
     }
-    if (!idade < 18) {
+    if ((!(idade < 18))) {
         printf("Maior de idade confirmado por NAO.");
         
     }

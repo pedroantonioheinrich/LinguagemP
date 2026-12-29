@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
 #include "gerador.h"
@@ -6,6 +7,55 @@
 
 static FILE* arquivo_saida = NULL;
 static int ultimo_foi_g = 0;
+
+/* Captura temporaria de texto gerado (pilha para capturas aninhadas) */
+typedef struct {
+    char* buffer;
+    size_t tamanho;
+    size_t capacidade;
+} Captura;
+
+#define MAX_CAPTURAS 32
+static Captura pilha_capturas[MAX_CAPTURAS];
+static int qtd_capturas = 0;
+
+static void captura_anexar(const char* texto, size_t len) {
+    if (qtd_capturas <= 0) return;
+    Captura* cap = &pilha_capturas[qtd_capturas - 1];
+    if (cap->tamanho + len + 1 > cap->capacidade) {
+        size_t nova = cap->capacidade ? cap->capacidade * 2 : 256;
+        while (nova < cap->tamanho + len + 1) nova *= 2;
+        char* novo = realloc(cap->buffer, nova);
+        if (!novo) return;
+        cap->buffer = novo;
+        cap->capacidade = nova;
+    }
+    memcpy(cap->buffer + cap->tamanho, texto, len);
+    cap->tamanho += len;
+    cap->buffer[cap->tamanho] = '\0';
+}
+
+void gerador_iniciar_captura(void) {
+    if (qtd_capturas >= MAX_CAPTURAS) return;
+    memset(&pilha_capturas[qtd_capturas], 0, sizeof(Captura));
+    qtd_capturas++;
+}
+
+char* gerador_finalizar_captura(void) {
+    if (qtd_capturas <= 0) {
+        char* vazio = calloc(1, 1);
+        return vazio;
+    }
+    qtd_capturas--;
+    Captura* cap = &pilha_capturas[qtd_capturas];
+    char* resultado = cap->buffer;
+    if (!resultado) resultado = calloc(1, 1);
+    else if (cap->tamanho == 0) resultado[0] = '\0';
+    cap->buffer = NULL;
+    cap->tamanho = 0;
+    cap->capacidade = 0;
+    return resultado;
+}
 
 void gerador_abrir(const char* nome_arquivo) {
     arquivo_saida = fopen(nome_arquivo, "w");
@@ -19,44 +69,44 @@ void gerador_abrir(const char* nome_arquivo) {
 }
 
 void gerador_escrever(const char* texto) {
-    if (arquivo_saida && texto) {
-        // Log de Auditoria Física para depuração do açúcar sintático e operadores
+    if (!texto) return;
+    if (qtd_capturas > 0) {
+        captura_anexar(texto, strlen(texto));
+        return;
+    }
+    if (arquivo_saida) {
         #ifdef DEBUG
         printf("[FILE-WRITE] Escrevendo: '%s'\n", texto);
         #endif
-
-        // Gravamos no arquivo C gerado
         fprintf(arquivo_saida, "%s", texto);
-        
-        // FORÇAMOS a descarga do buffer para o disco imediatamente.
         fflush(arquivo_saida);
-
-        // Verifica se o último formato de exibição foi um real (%g)
-        // Isso ajuda os tradutores a saberem se precisam tratar vírgula/ponto
-        if (strstr(texto, "%g") != NULL) {
-            ultimo_foi_g = 1;
-        } else if (strchr(texto, ';') != NULL || strchr(texto, '}') != NULL) {
-            // Se finalizou um comando ou bloco, reseta o estado do %g
-            ultimo_foi_g = 0;
-        }
+        if (strstr(texto, "%g") != NULL) ultimo_foi_g = 1;
+        else if (strchr(texto, ';') != NULL || strchr(texto, '}') != NULL) ultimo_foi_g = 0;
     }
 }
 
-/**
- * Nova função para suportar escritas formatadas (estilo printf)
- * Útil para declarações de vetores e tipos complexos.
- */
 void gerador_escrever_formatado(const char* formato, ...) {
-    if (arquivo_saida && formato) {
-        va_list args;
-        va_start(args, formato);
-        
-        // Escrita formatada direto no arquivo
+    if (!formato) return;
+    va_list args;
+    va_start(args, formato);
+    if (qtd_capturas > 0) {
+        va_list copia;
+        va_copy(copia, args);
+        int n = vsnprintf(NULL, 0, formato, copia);
+        va_end(copia);
+        if (n > 0) {
+            char* temp = malloc((size_t)n + 1);
+            if (temp) {
+                vsnprintf(temp, (size_t)n + 1, formato, args);
+                captura_anexar(temp, (size_t)n);
+                free(temp);
+            }
+        }
+    } else if (arquivo_saida) {
         vfprintf(arquivo_saida, formato, args);
-        
-        va_end(args);
         fflush(arquivo_saida);
     }
+    va_end(args);
 }
 
 int gerador_ultimo_foi_g() {
@@ -69,7 +119,7 @@ void gerador_fechar() {
         fclose(arquivo_saida);
         arquivo_saida = NULL;
         #ifdef DEBUG
-        printf("[DEBUG] Gerador: Arquivo fechado.\n");
+        printf("[DEBUG] Gerador: Arquivo fechado com sucesso.\n");
         #endif
     }
 }

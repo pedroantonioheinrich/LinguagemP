@@ -17,7 +17,7 @@ int main() {
             printf("Meio do caminho (5)...");
             
         }
-        {
+        else {
             printf("%d", contador);
             
         }

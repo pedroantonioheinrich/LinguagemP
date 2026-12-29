@@ -31,12 +31,12 @@ int main() {
     e.funcionarios = 50;
     printf("%s", saudacao);
     printf("--- Dados do Usuario ---");
-    printf("%g", u.id);
-    printf("%g", u.apelido);
+    printf("%d", u.id);
+    printf("%s", u.apelido);
     printf("%g", u.saldo);
     printf("--- Dados da Empresa ---");
-    printf("%g", e.razao_social);
-    printf("%g", e.funcionarios);
+    printf("%s", e.razao_social);
+    printf("%d", e.funcionarios);
     int dobro;
     dobro = contador * 2;
     printf("%d", dobro);

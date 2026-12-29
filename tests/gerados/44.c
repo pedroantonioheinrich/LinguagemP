@@ -15,7 +15,7 @@ int main() {
         ligar(13);
         
     }
-    {
+    else {
         printf("Condicoes nao atendidas.");
         
     }

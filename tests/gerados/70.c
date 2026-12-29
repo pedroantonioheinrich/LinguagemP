@@ -22,21 +22,21 @@ int main() {
     matriz[1][1] = 20;
     x = 50;
     printf("--- Iniciando Suite de Testes V31.0 ---");
-    if (!(sys.erro_critico == 1)) {
+    if ((!((sys.erro_critico == 1)))) {
         printf("Teste 1: Sucesso - Negação de igualdade");
         
     }
-    if (!(sys.status == 0) && x > 40) {
+    if ((!((sys.status == 0))) && x > 40) {
         printf("Teste 2: Sucesso - NAO combinado com E");
         
     }
-    if (!(matriz[0][0] == 0) || matriz[1][1] == 100) {
+    if ((!((matriz[0][0] == 0))) || matriz[1][1] == 100) {
         printf("Teste 3: Sucesso - Matriz validada com negação");
         
     }
     printf("Resultado logico complexo (deve ser 1):");
-    printf("%g", !(x < 10) && (sys.status == 1));
-    if (!(sys.erro_critico == 1 || x == 0)) {
+    printf("%d", (!((x < 10))) && (sys.status == 1));
+    if ((!((sys.erro_critico == 1 || x == 0)))) {
         printf("Teste 5: Sucesso - Seguranca validada (NAO OU)");
         
     }

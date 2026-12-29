@@ -17,7 +17,7 @@ int main() {
             ligar(LED);
             
         }
-        {
+        else {
             desligar(LED);
             
         }

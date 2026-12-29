@@ -15,12 +15,12 @@ int idade;
 int main() {
     Pessoa p;
     printf("Digite o seu nome:");
-    ler_dados(p.nome);
+    ler_dados(&p.nome);
     printf("Digite a sua idade:");
     scanf("%d", &p.idade);
     printf("Ola!");
-    printf("%g", p.nome);
+    printf("%s", p.nome);
     printf("Sua idade eh:");
-    printf("%g", p.idade);
+    printf("%d", p.idade);
     
 }

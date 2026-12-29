@@ -185,9 +185,17 @@ inteiro* ponteiro = &valor;
 | `ligar` | Liga um pino |
 | `desligar` | Desliga um pino |
 | `esperar` | Aguarda milissegundos |
-| `juntar` | Concatena strings |
+| `juntar` | Concatena strings (aloca novo buffer e atualiza o destino) |
 | `iguais` | Compara strings |
 | `tamanho_texto` | Retorna o tamanho de uma cadeia |
+| `valor_absoluto` | Valor absoluto de um `inteiro` |
+| `raiz` | Raiz quadrada de um `real` |
+| `potencia` | Potencia de um `real` elevado a um `inteiro` |
+| `arredondar` | Arredonda um `real` para `inteiro` |
+| `inteiro_para_cadeia` | Converte `inteiro` para `cadeia` |
+| `real_para_cadeia` | Converte `real` para `cadeia` |
+
+As nativas `ligar`, `desligar` e `esperar` exigem um `inteiro` exato; `juntar`, `iguais` e `tamanho_texto` validam os tipos dos argumentos.
 
 ## 15. Modulos
 
@@ -195,7 +203,7 @@ inteiro* ponteiro = &valor;
 usar "utils.lp"
 ```
 
-A diretiva `usar` informa ao compilador uma dependencia externa. O formato completo de modulos esta em evolucao.
+A diretiva `usar` informa ao compilador uma dependencia externa. O compilador resolve o caminho relativo ao arquivo fonte, carrega e traduz o modulo antes do programa principal (para que seus simbolos estejam visiveis), mantem cache por caminho e detecta modulos ausentes e ciclos. Namespaces, exportacao explicita e compilacao em unidades separadas estao em evolucao.
 
 ## 16. Escopo
 
@@ -203,13 +211,23 @@ Variaveis sao visiveis no bloco onde foram declaradas e podem ser sombreadas por
 
 ## 17. Semantica
 
-O compilador deve informar identificadores nao declarados, tipos incompativeis, campos inexistentes, chamadas invalidas e erros de retorno. Erros semanticos impedem a compilacao final.
+O compilador valida e informa identificadores nao declarados, redeclaracoes, constantes imutaveis, tipos incompativeis em inicializacoes/atribuicoes/operadores/indices, campos inexistentes, aridade e tipos de argumentos, existencia e duplicidade de funcoes, tipo de retorno e erros de modulos. Erros semanticos acumulam-se, impedem a geracao de `codigo_gerado.c` e fazem o CLI retornar `1`.
 
 ## 18. Diagnostico
 
-Erros devem indicar o arquivo, a linha e a natureza do problema. Os codigos de saida da CLI sao:
+Erros indicam arquivo, linha, coluna, codigo categorizado (`SEMnnn`/`MODnnn`), trecho do fonte e marcador de posicao. Exemplo:
+
+```text
+Erro Semantico [SEM003] tests/5.lp:3:9: identificador 'sensor' nao declarado
+     3 |     se (sensor == 1) {
+       |         ^
+```
+
+Opcoes de diagnostico: `--verbose` (contexto de escopo/funcao), `--quiet` (suprime mensagens), `--color` (cores ANSI).
+
+Os codigos de saida da CLI sao:
 
 - `0`: sucesso.
-- `1`: erro de traducao, geracao ou compilacao C.
+- `1`: erro de traducao, semantica, geracao ou compilacao C.
 - `64`: uso incorreto da CLI.
 - `66`: arquivo fonte inexistente ou inacessivel.

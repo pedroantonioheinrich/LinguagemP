@@ -18,7 +18,7 @@ int main() {
     p.nome = "Pedro";
     p.nota = 10.0;
     printf("Dados do Aluno:");
-    printf("%g", p.nome);
+    printf("%s", p.nome);
     printf("%g", p.nota);
     printf("Contagem de verificacao:");
     for (i = 1; i <= 4; i++) {

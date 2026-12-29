@@ -19,6 +19,9 @@ int escopo_global = 0;
 char nome_fonte_atual[512] = "arquivo.lp";
 
 extern int linha_atual;
+extern int coluna_atual;
+
+static int declaracao_constante_pendente = 0;
 
 // Protótipo antecipado
 void comando();
@@ -81,10 +84,16 @@ void comando() {
 
     // Tratamento unificado de RETORNO e RETORNE (Testes 40 e 68)
     if (token_atual.tipo == TOKEN_RETORNO || strcmp(token_atual.lexema, "retorne") == 0) {
+        int linha_retorno = token_atual.linha;
         gerador_escrever("return ");
         proximo();
-        if (token_atual.tipo != TOKEN_PONTO_VIRGULA && token_atual.tipo != TOKEN_FECHA_CHAVE) {
-            traduzir_expressao_ate(TOKEN_PONTO_VIRGULA);
+        if (token_atual.tipo != TOKEN_PONTO_VIRGULA &&
+            token_atual.tipo != TOKEN_FECHA_CHAVE &&
+            token_atual.tipo != TOKEN_NOVA_LINHA) {
+            TipoInfo valor = traduzir_expressao_tipada(TOKEN_PONTO_VIRGULA);
+            semantico_validar_retorno(valor, linha_retorno);
+        } else {
+            semantico_validar_retorno(semantico_tipo_primitivo(TOKEN_VAZIO), linha_retorno);
         }
         formatador_finalizar_instrucao();
         return;
@@ -97,7 +106,9 @@ void comando() {
 
         case TOKEN_CONSTANTE:
             proximo();
+            declaracao_constante_pendente = 1;
             comando();
+            declaracao_constante_pendente = 0;
             break;
 
         case TOKEN_ESCOLHA:
@@ -134,58 +145,115 @@ void comando() {
             gerador_escrever("}\n");
             break;
 
-        case TOKEN_ASTERISCO: {
-            int niveis = 1;
-            proximo();
-            while (token_atual.tipo == TOKEN_ASTERISCO) {
-                niveis++;
-                proximo();
-            }
-            if (token_atual.tipo == TOKEN_ABRE_PARENTESES) {
-                proximo();
+        case TOKEN_ABRE_PARENTESES: {
+            /* Suporte a atribuicao via desreferencia entre parenteses: (*u).id = 10; */
+            int linha_expr = token_atual.linha;
+            proximo(); /* consome '(' */
+            if (token_atual.tipo == TOKEN_ASTERISCO) {
+                int niveis = 0;
+                while (token_atual.tipo == TOKEN_ASTERISCO) { niveis++; proximo(); }
                 char nome[256];
                 strcpy(nome, token_atual.lexema);
+                int linha_nome = token_atual.linha;
                 proximo();
                 consumir(TOKEN_FECHA_PARENTESES, "Esperado ')' apos desreferencia");
-                gerador_escrever_formatado("(*%s)", nome);
-                if (token_atual.tipo == TOKEN_PONTO) {
-                    gerador_escrever(".");
+                semantico_validar_identificador(nome, linha_nome);
+                gerador_escrever_formatado("(%s%s)", niveis == 1 ? "*" : "", nome);
+                for (int i = 1; i < niveis && i < 7; i++) gerador_escrever("*");
+
+                TipoInfo tipo = semantico_obter_info(nome);
+                tipo.nivel_ponteiro = tipo.nivel_ponteiro > niveis ? tipo.nivel_ponteiro - niveis : 0;
+
+                while (token_atual.tipo == TOKEN_PONTO || token_atual.tipo == TOKEN_SETA) {
+                    int linha_campo = token_atual.linha;
+                    int seta = (token_atual.tipo == TOKEN_SETA);
+                    gerador_escrever(seta ? "->" : ".");
                     proximo();
-                    gerador_escrever(token_atual.lexema);
+                    char campo[256];
+                    strcpy(campo, token_atual.lexema);
+                    gerador_escrever(campo);
                     proximo();
+                    if (tipo.tipo == TOKEN_REGISTRO && tipo.tipo_registro[0]) {
+                        tipo = semantico_validar_campo_registro(tipo.tipo_registro, campo, linha_campo);
+                    } else {
+                        semantico_erro(linha_campo, coluna_atual, "SEM005",
+                                       "acesso a campo '%s' em valor nao-registro", campo);
+                        tipo = semantico_tipo_erro();
+                    }
                 }
-            } else if (token_atual.tipo == TOKEN_E_COMERCIAL) {
+                if (token_atual.tipo == TOKEN_ATRIBUICAO) {
+                    if (semantico_eh_constante(nome)) {
+                        semantico_erro(linha_expr, coluna_atual, "SEM016",
+                                       "nao e permitido atribuir a constante '%s'", nome);
+                    }
+                    gerador_escrever(" = ");
+                    proximo();
+                    TipoInfo rhs = traduzir_expressao_tipada(TOKEN_PONTO_VIRGULA);
+                    if (!semantico_tipos_compativeis(tipo, rhs, 1)) {
+                        semantico_erro(linha_expr, coluna_atual, "SEM012",
+                                       "atribuicao incompativel: esperado %s, obtido %s",
+                                       semantico_tipo_para_texto(tipo), semantico_tipo_para_texto(rhs));
+                    }
+                }
+                formatador_finalizar_instrucao();
+                break;
+            }
+            proximo();
+            break;
+        }
+
+        case TOKEN_ASTERISCO: {
+            int linha_expr = token_atual.linha;
+            int niveis = 1;
+            proximo();
+            while (token_atual.tipo == TOKEN_ASTERISCO) { niveis++; proximo(); }
+            char nome[256];
+            int linha_nome = token_atual.linha;
+            int eh_endereco = 0;
+            if (token_atual.tipo == TOKEN_E_COMERCIAL) {
+                eh_endereco = 1;
                 proximo();
-                char nome[256];
-                strcpy(nome, token_atual.lexema);
-                gerador_escrever_formatado("*&%s", nome);
+            }
+            strcpy(nome, token_atual.lexema);
+            linha_nome = token_atual.linha;
+            proximo();
+            semantico_validar_identificador(nome, linha_nome);
+            char estrelas[8];
+            estrelas[0] = '\0';
+            for (int i = 0; i < niveis && i < 7; i++) strcat(estrelas, "*");
+            TipoInfo tipo = semantico_obter_info(nome);
+            if (!eh_endereco)
+                tipo.nivel_ponteiro = tipo.nivel_ponteiro > niveis ? tipo.nivel_ponteiro - niveis : 0;
+
+            int tem_ponto = (!eh_endereco && (token_atual.tipo == TOKEN_PONTO || token_atual.tipo == TOKEN_SETA));
+            if (tem_ponto) {
+                int seta = (token_atual.tipo == TOKEN_SETA);
+                if (seta) gerador_escrever_formatado("%s%s->", estrelas, nome);
+                else gerador_escrever_formatado("(*%s).", nome);
                 proximo();
+                char campo[256];
+                strcpy(campo, token_atual.lexema);
+                gerador_escrever(campo);
+                proximo();
+                if (tipo.tipo == TOKEN_REGISTRO && tipo.tipo_registro[0]) {
+                    tipo = semantico_validar_campo_registro(tipo.tipo_registro, campo, token_atual.linha);
+                }
             } else {
-                char nome[256];
-                strcpy(nome, token_atual.lexema);
-                proximo();
-                char estrelas[8];
-                estrelas[0] = '\0';
-                for (int i = 0; i < niveis && i < 7; i++) strcat(estrelas, "*");
-                if (token_atual.tipo == TOKEN_PONTO) {
-                    gerador_escrever_formatado("(*%s).", nome);
-                    proximo();
-                    gerador_escrever(token_atual.lexema);
-                    proximo();
-                } else if (token_atual.tipo == TOKEN_SETA) {
-                    gerador_escrever_formatado("%s%s", estrelas, nome);
-                    gerador_escrever("->");
-                    proximo();
-                    gerador_escrever(token_atual.lexema);
-                    proximo();
-                } else {
-                    gerador_escrever_formatado("%s%s", estrelas, nome);
-                }
+                gerador_escrever_formatado("%s%s%s", estrelas, eh_endereco ? "&" : "", nome);
             }
             if (token_atual.tipo == TOKEN_ATRIBUICAO) {
+                if (semantico_eh_constante(nome)) {
+                    semantico_erro(linha_expr, coluna_atual, "SEM016",
+                                   "nao e permitido atribuir a constante '%s'", nome);
+                }
                 gerador_escrever(" = ");
                 proximo();
-                traduzir_expressao_ate(TOKEN_PONTO_VIRGULA);
+                TipoInfo rhs = traduzir_expressao_tipada(TOKEN_PONTO_VIRGULA);
+                if (!semantico_tipos_compativeis(tipo, rhs, 1)) {
+                    semantico_erro(linha_expr, coluna_atual, "SEM012",
+                                   "atribuicao incompativel: esperado %s, obtido %s",
+                                   semantico_tipo_para_texto(tipo), semantico_tipo_para_texto(rhs));
+                }
             }
             formatador_finalizar_instrucao();
             break;
@@ -198,18 +266,21 @@ void comando() {
         case TOKEN_LER: {
             proximo();
             consumir(TOKEN_ABRE_PARENTESES, "Esperado '(' apos ler");
+            int linha_leitura = token_atual.linha;
             char nome_var[256];
             strcpy(nome_var, token_atual.lexema);
-            TipoToken tipo = semantico_obter_tipo(nome_var);
+            semantico_validar_identificador(nome_var, linha_leitura);
+            TipoInfo info_var = semantico_obter_info(nome_var);
+            TipoToken tipo = info_var.tipo;
             char campo[256] = "";
             proximo();
             if (token_atual.tipo == TOKEN_PONTO) {
                 proximo();
                 strcpy(campo, token_atual.lexema);
-                tipo = semantico_obter_tipo_campo(nome_var, campo);
+                tipo = semantico_validar_campo_registro(info_var.tipo_registro, campo, token_atual.linha).tipo;
                 proximo();
-            } else if (semantico_obter_dimensoes(nome_var) > 0) {
-                tipo = semantico_obter_tipo(nome_var);
+            } else if (info_var.dimensoes > 0) {
+                tipo = info_var.tipo;
             }
             if (tipo == TOKEN_INTEIRO) {
                 gerador_escrever("scanf(\"%d\", &");
@@ -227,7 +298,7 @@ void comando() {
                 } else traduzir_acesso_identificador("", 0);
                 gerador_escrever(" = ler_numero()");
             } else {
-                gerador_escrever("ler_dados(");
+                gerador_escrever("ler_dados(&");
                 gerador_escrever(nome_var);
                 if (campo[0]) {
                     gerador_escrever_formatado(".%s", campo);
@@ -263,11 +334,11 @@ void comando() {
                                         t_var.tipo == TOKEN_CADEIA ? "char*" : "bool";
                     char nome_var[256];
                     strcpy(nome_var, token_atual.lexema);
-                    semantico_adicionar(nome_var,
+                    semantico_declarar(nome_var, semantico_tipo_primitivo(
                         t_var.tipo == TOKEN_INTEIRO ? TOKEN_INTEIRO :
                         t_var.tipo == TOKEN_REAL ? TOKEN_REAL :
-                        t_var.tipo == TOKEN_CADEIA ? TOKEN_CADEIA : TOKEN_LOGICO,
-                        1);
+                        t_var.tipo == TOKEN_CADEIA ? TOKEN_CADEIA : TOKEN_LOGICO),
+                        token_atual.linha);
                     gerador_escrever_formatado("%s %s", tipo_c, nome_var);
                     proximo();
                     if (token_atual.tipo == TOKEN_ATRIBUICAO) {
@@ -295,6 +366,7 @@ void comando() {
             bloco();
             if (token_atual.tipo == TOKEN_SENAO) {
                 proximo();
+                gerador_escrever("else ");
                 if (token_atual.tipo == TOKEN_SE) comando();
                 else bloco();
             }
@@ -310,12 +382,7 @@ void comando() {
         case TOKEN_CADEIA:
         case TOKEN_LOGICO:
         case TOKEN_VAZIO:
-            traduzir_declaracao_variavel();
-            if (token_atual.tipo == TOKEN_ATRIBUICAO) {
-                gerador_escrever(" = ");
-                proximo();
-                traduzir_expressao_ate(TOKEN_PONTO_VIRGULA);
-            }
+            traduzir_declaracao_variavel_constante(declaracao_constante_pendente);
             formatador_finalizar_instrucao();
             break;
 
@@ -330,34 +397,65 @@ void comando() {
             }
             Token prox = espiar();
             if (prox.tipo == TOKEN_IDENTIFICADOR || prox.tipo == TOKEN_ASTERISCO) {
-                traduzir_declaracao_variavel();
-                if (token_atual.tipo == TOKEN_ATRIBUICAO) {
-                    gerador_escrever(" = ");
-                    proximo();
-                    traduzir_expressao_ate(TOKEN_PONTO_VIRGULA);
-                }
+                traduzir_declaracao_variavel_constante(declaracao_constante_pendente);
             } else {
                 char nome[256];
+                int linha_nome = token_atual.linha;
                 strcpy(nome, token_atual.lexema);
+                semantico_validar_identificador(nome, linha_nome);
                 proximo();
-                traduzir_acesso_identificador(nome, 0);
+                if (token_atual.tipo == TOKEN_ABRE_PARENTESES) {
+                    const char* alvo = nome;
+                    if (strcmp(nome, "exibir_alerta") == 0 && !semantico_existe_funcao("exibir_alerta")) {
+                        alvo = "lp_exibir_alerta";
+                        gerador_escrever("lp_exibir_alerta");
+                    } else {
+                        gerador_escrever(nome);
+                    }
+                    traduzir_chamada_funcao(alvo, linha_nome);
+                    formatador_finalizar_instrucao();
+                    break;
+                }
+                TipoInfo lhs = traduzir_acesso_identificador(nome, linha_nome);
 
                 if (token_atual.tipo == TOKEN_MAIS_MAIS || token_atual.tipo == TOKEN_MENOS_MENOS) {
+                    if (semantico_eh_constante(nome))
+                        semantico_erro(linha_nome, coluna_atual, "SEM016",
+                                       "nao e permitido alterar a constante '%s'", nome);
+                    else if (!semantico_eh_numerico(lhs) && lhs.tipo != TOKEN_ERRO)
+                        semantico_erro(linha_nome, coluna_atual, "SEM011",
+                                       "operador incremento/decremento exige valor numerico");
                     gerador_escrever(token_atual.lexema);
                     proximo();
-                } 
+                }
                 else if (token_atual.tipo == TOKEN_ATRIBUICAO) {
+                    if (semantico_eh_constante(nome))
+                        semantico_erro(linha_nome, coluna_atual, "SEM016",
+                                       "nao e permitido atribuir a constante '%s'", nome);
                     gerador_escrever(" = ");
                     proximo();
-                    traduzir_expressao_ate(TOKEN_PONTO_VIRGULA);
+                    TipoInfo rhs = traduzir_expressao_tipada(TOKEN_PONTO_VIRGULA);
+                    if (!semantico_tipos_compativeis(lhs, rhs, 1))
+                        semantico_erro(linha_nome, coluna_atual, "SEM012",
+                                       "atribuicao incompativel: '%s' (%s) recebe %s",
+                                       nome, semantico_tipo_para_texto(lhs),
+                                       semantico_tipo_para_texto(rhs));
                 } else if (token_atual.tipo == TOKEN_MAIS_IGUAL ||
                            token_atual.tipo == TOKEN_MENOS_IGUAL ||
                            token_atual.tipo == TOKEN_ASTERISCO_IGUAL ||
                            token_atual.tipo == TOKEN_BARRA_IGUAL ||
                            token_atual.tipo == TOKEN_PERCENTUAL_IGUAL) {
-                    traduzir_operador(token_atual.tipo);
+                    if (semantico_eh_constante(nome))
+                        semantico_erro(linha_nome, coluna_atual, "SEM016",
+                                       "nao e permitido alterar a constante '%s'", nome);
+                    TipoToken op = token_atual.tipo;
+                    traduzir_operador(op);
                     proximo();
-                    traduzir_expressao_ate(TOKEN_PONTO_VIRGULA);
+                    TipoInfo rhs = traduzir_expressao_tipada(TOKEN_PONTO_VIRGULA);
+                    TipoInfo res = semantico_inferir_operacao(lhs, rhs, op, linha_nome);
+                    if (!semantico_tipos_compativeis(lhs, res, 0))
+                        semantico_erro(linha_nome, coluna_atual, "SEM012",
+                                       "atribuicao composta incompativel para '%s'", nome);
                 }
             }
             formatador_finalizar_instrucao();
@@ -368,22 +466,13 @@ void comando() {
 }
 
 void sintatico_definir_fonte(const char* caminho) {
-    if (caminho) snprintf(nome_fonte_atual, sizeof(nome_fonte_atual), "%s", caminho);
+    if (caminho) {
+        snprintf(nome_fonte_atual, sizeof(nome_fonte_atual), "%s", caminho);
+        semantico_definir_fonte(caminho);
+    }
 }
 
-int analisar(FILE* arquivo) {
-    arquivo_fonte = arquivo;
-    semantico_resetar_erros();
-    ast_resetar();
-    modulos_resetar();
-    linha_atual = 1; 
-    gerador_abrir("codigo_gerado.c");
-    
-    gerador_escrever("#include <stdio.h>\n#include <stdbool.h>\n#include <string.h>\n#include <stdlib.h>\n#include <unistd.h>\n\n");
-    gerador_escrever("// Biblioteca padrao da Linguagem P\n");
-    gerador_escrever("#include \"biblioteca_padrao.h\"\n\n");
-    
-    proximo();
+static void processar_tokens(void) {
     while (token_atual.tipo != TOKEN_EOF) {
         if (token_atual.tipo == TOKEN_REGISTRO) {
             traduzir_definicao_registro();
@@ -394,12 +483,8 @@ int analisar(FILE* arquivo) {
                    token_atual.tipo == TOKEN_CADEIA ||
                    token_atual.tipo == TOKEN_LOGICO ||
                    token_atual.tipo == TOKEN_VAZIO) {
-            traduzir_declaracao_variavel();
-            if (token_atual.tipo == TOKEN_ATRIBUICAO) {
-                gerador_escrever(" = ");
-                proximo();
-                traduzir_expressao_ate(TOKEN_PONTO_VIRGULA);
-            }
+            traduzir_declaracao_variavel_constante(declaracao_constante_pendente);
+            declaracao_constante_pendente = 0;
             formatador_finalizar_instrucao();
             if (token_atual.tipo == TOKEN_PONTO_VIRGULA) proximo();
             if (token_atual.tipo == TOKEN_NOVA_LINHA) proximo();
@@ -411,6 +496,9 @@ int analisar(FILE* arquivo) {
             }
             gerador_escrever("int main() ");
             bloco();
+        } else if (token_atual.tipo == TOKEN_CONSTANTE) {
+            declaracao_constante_pendente = 1;
+            proximo();
         } else if (token_atual.tipo == TOKEN_IDENTIFICADOR && strcmp(token_atual.lexema, "usar") == 0) {
             proximo();
             if (token_atual.tipo == TOKEN_VALOR_CADEIA) {
@@ -420,12 +508,8 @@ int analisar(FILE* arquivo) {
         } else if (token_atual.tipo == TOKEN_IDENTIFICADOR) {
             Token prox = espiar();
             if (prox.tipo == TOKEN_IDENTIFICADOR || prox.tipo == TOKEN_ASTERISCO) {
-                traduzir_declaracao_variavel();
-                if (token_atual.tipo == TOKEN_ATRIBUICAO) {
-                    gerador_escrever(" = ");
-                    proximo();
-                    traduzir_expressao_ate(TOKEN_PONTO_VIRGULA);
-                }
+                traduzir_declaracao_variavel_constante(declaracao_constante_pendente);
+                declaracao_constante_pendente = 0;
                 formatador_finalizar_instrucao();
                 if (token_atual.tipo == TOKEN_PONTO_VIRGULA) proximo();
                 if (token_atual.tipo == TOKEN_NOVA_LINHA) proximo();
@@ -436,6 +520,98 @@ int analisar(FILE* arquivo) {
             proximo();
         }
     }
+}
+
+static void pre_scan_usar(void) {
+    while (token_atual.tipo != TOKEN_EOF) {
+        if (token_atual.tipo == TOKEN_IDENTIFICADOR && strcmp(token_atual.lexema, "usar") == 0) {
+            proximo();
+            if (token_atual.tipo == TOKEN_VALOR_CADEIA) {
+                modulo_resolver(nome_fonte_atual, token_atual.lexema);
+            }
+        }
+        proximo();
+    }
+}
+
+int analisar(FILE* arquivo) {
+    extern int coluna_atual;
+    arquivo_fonte = arquivo;
+    declaracao_constante_pendente = 0;
+    semantico_resetar_erros();
+    ast_resetar();
+    modulos_resetar();
+    linha_atual = 1;
+    coluna_atual = 1;
+    gerador_abrir("codigo_gerado.c");
+
+    gerador_escrever("#include <stdio.h>\n#include <stdbool.h>\n#include <string.h>\n#include <stdlib.h>\n#include <unistd.h>\n\n");
+    gerador_escrever("// Biblioteca padrao da Linguagem P\n");
+    gerador_escrever("#include \"biblioteca_padrao.h\"\n\n");
+
+    /* 1a. Varredura de dependencias 'usar' no fonte principal */
+    proximo();
+    pre_scan_usar();
+
+    /* 1b. Traducao dos modulos antes do fonte principal */
+    char ini_fonte[512];
+    strcpy(ini_fonte, nome_fonte_atual);
+
+    for (int i = 0; i < modulo_quantidade() && i < 100; i++) {
+        const char* caminho = modulo_obter(i);
+        if (!caminho) continue;
+        if (modulo_esta_processando(caminho)) {
+            fprintf(stderr, "Erro: modulo circular '%s'.\n", caminho);
+            semantico_erro(0, 0, "MOD001", "modulo circular '%s'", caminho);
+            continue;
+        }
+        FILE* fm = fopen(caminho, "r");
+        if (!fm) {
+            semantico_erro(0, 0, "MOD002", "nao foi possivel abrir modulo '%s'", caminho);
+            continue;
+        }
+        FILE* fonte_salva = arquivo_fonte;
+        Token atual_salvo = token_atual;
+        Token lookahead_salvo = token_lookahead;
+        int tem_lookahead_salvo = tem_lookahead;
+        int linha_salva = linha_atual;
+        int coluna_salva = coluna_atual;
+        char nome_fonte_salvo[512];
+        strcpy(nome_fonte_salvo, nome_fonte_atual);
+
+        arquivo_fonte = fm;
+        modulo_marcar_processando(caminho);
+        sintatico_definir_fonte(caminho);
+        linha_atual = 1;
+        coluna_atual = 1;
+        tem_lookahead = 0;
+        gerador_escrever_formatado("\n// --- Modulo: %s ---\n", caminho);
+        proximo();
+        processar_tokens();
+        modulo_desmarcar_processando(caminho);
+        fclose(fm);
+
+        arquivo_fonte = fonte_salva;
+        token_atual = atual_salvo;
+        token_lookahead = lookahead_salvo;
+        tem_lookahead = tem_lookahead_salvo;
+        linha_atual = linha_salva;
+        coluna_atual = coluna_salva;
+        strcpy(nome_fonte_atual, nome_fonte_salvo);
+        semantico_definir_fonte(nome_fonte_salvo);
+    }
+
+    /* 2. Traducao do fonte principal */
+    rewind(arquivo);
+    arquivo_fonte = arquivo;
+    linha_atual = 1;
+    coluna_atual = 1;
+    tem_lookahead = 0;
+    strcpy(nome_fonte_atual, ini_fonte);
+    semantico_definir_fonte(ini_fonte);
+    proximo();
+    processar_tokens();
+
     gerador_fechar();
     return semantico_quantidade_erros() + modulo_quantidade_erros();
 }

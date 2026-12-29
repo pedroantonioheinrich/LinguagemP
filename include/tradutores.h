@@ -2,6 +2,7 @@
 #define TRADUTORES_H
 
 #include "lexico.h"
+#include "semantico.h"
 
 // --- FUNÇÕES DE SUPORTE (Definidas no sintatico.c) ---
 void proximo();
@@ -16,11 +17,17 @@ void formatador_indentar();
 
 // --- MODULO: VARIAVEIS (tradutor_variavel.c) ---
 void traduzir_declaracao_variavel();
-void traduzir_acesso_identificador(const char* nome, int escopo_atual);
+void traduzir_declaracao_variavel_constante(int eh_constante);
+TipoInfo traduzir_declaracao_variavel_opcao(int eh_constante, int registrar_simbolo);
+TipoInfo traduzir_acesso_identificador(const char* nome, int linha);
+TipoInfo traduzir_tipo_acesso(const char* nome, TipoInfo base);
 
 // --- MODULO: EXPRESSOES (tradutor_expressao.c) ---
 void traduzir_expressao_ate(TipoToken limitador);
+TipoInfo traduzir_expressao_tipada(TipoToken limitador);
 void traduzir_operador(TipoToken tipo);
+TipoInfo traduzir_chamada_funcao(const char* nome, int linha);
+void traduzir_argumento_funcao(int* quantidade, TipoInfo* tipos);
 
 // --- MODULO: STRINGS E E/S (tradutor_string.c) ---
 void traduzir_comando_exibir();

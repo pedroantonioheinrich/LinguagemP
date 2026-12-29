@@ -18,7 +18,7 @@ int main() {
     double altura;
     printf("--- TESTE 1: ENTRADA DE DADOS ---");
     printf("Digite seu nome:");
-    ler_dados(usuario);
+    ler_dados(&usuario);
     printf("Digite sua idade:");
     scanf("%d", &idade);
     printf("--- TESTE 2: DECISAO ---");
@@ -26,7 +26,7 @@ int main() {
         printf("Voce e maior de idade.");
         
     }
-    {
+    else {
         printf("Voce e menor de idade.");
         
     }
@@ -43,7 +43,7 @@ int main() {
     printf("--- TESTE 4: REGISTROS ---");
     p1.nome = "Teclado";
     p1.preco = 150.50;
-    printf("%g", p1.nome);
+    printf("%s", p1.nome);
     printf("%g", p1.preco);
     int i;
     printf("--- TESTE 5: LOOP PARA ---");

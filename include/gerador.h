@@ -24,6 +24,13 @@ void gerador_escrever_formatado(const char* formato, ...);
 void gerador_fechar();
 
 /**
+ * Captura temporariamente a saida gerada em um buffer (ex.: para inferir o tipo
+ * de uma expressao antes de decidir o formato de printf).
+ */
+void gerador_iniciar_captura(void);
+char* gerador_finalizar_captura(void);
+
+/**
  * Retorna se o último formato de exibição gerado foi um número real (%g).
  * Utilizado para controle interno da função exibir().
  */

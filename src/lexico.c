@@ -5,12 +5,37 @@
 
 int linha_atual = 1;
 int coluna_atual = 1;
+static int coluna_inicio_token = 1;
+static int coluna_antes_nova_linha = 1;
+
+static int ler_c(FILE* arquivo) {
+    int c = fgetc(arquivo);
+    if (c == '\n') {
+        coluna_antes_nova_linha = coluna_atual;
+        linha_atual++;
+        coluna_atual = 1;
+    } else if (c != EOF) {
+        coluna_atual++;
+    }
+    return c;
+}
+
+static void devolver_c(int c, FILE* arquivo) {
+    if (c == EOF) return;
+    ungetc(c, arquivo);
+    if (c == '\n') {
+        linha_atual--;
+        coluna_atual = coluna_antes_nova_linha;
+    } else if (coluna_atual > 1) {
+        coluna_atual--;
+    }
+}
 
 Token criar_token(TipoToken tipo, const char* lexema) {
     Token t;
     t.tipo = tipo;
     t.linha = linha_atual;
-    t.coluna = coluna_atual;
+    t.coluna = coluna_inicio_token;
     strncpy(t.lexema, lexema, 255);
     t.lexema[255] = '\0';
     return t;
@@ -19,53 +44,52 @@ Token criar_token(TipoToken tipo, const char* lexema) {
 Token proximo_token(FILE* arquivo) {
     int c;
 
-    while ((c = fgetc(arquivo)) != EOF) {
-        coluna_atual++;
+    while ((c = ler_c(arquivo)) != EOF) {
+        coluna_inicio_token = coluna_atual;
+
         if (c == '\r') {
-            int prox = fgetc(arquivo);
-            if (prox != '\n') ungetc(prox, arquivo);
+            int prox = ler_c(arquivo);
+            if (prox != '\n') devolver_c(prox, arquivo);
             linha_atual++;
+            coluna_atual = 1;
             return criar_token(TOKEN_NOVA_LINHA, "\\n");
         }
         if (c == '\n') {
-            linha_atual++;
+            coluna_inicio_token = coluna_antes_nova_linha;
             return criar_token(TOKEN_NOVA_LINHA, "\\n");
         }
         if (isspace(c)) continue;
 
-        // Comentários (ignora até o fim da linha)
+        // Comentários de linha '#'
         if (c == '#') {
-            while ((c = fgetc(arquivo)) != EOF && c != '\n');
-            if (c == '\n') linha_atual++;
+            while ((c = ler_c(arquivo)) != EOF && c != '\n');
             continue;
         }
-        
-        // Comentários de bloco
+
+        // Comentários de bloco /* ... */
         if (c == '/') {
-            int prox = fgetc(arquivo);
+            int prox = ler_c(arquivo);
             if (prox == '*') {
-                while ((c = fgetc(arquivo)) != EOF) {
-                    if (c == '\n') linha_atual++;
+                while ((c = ler_c(arquivo)) != EOF) {
                     if (c == '*') {
-                        int fim = fgetc(arquivo);
+                        int fim = ler_c(arquivo);
                         if (fim == '/') break;
-                        ungetc(fim, arquivo);
+                        devolver_c(fim, arquivo);
                     }
                 }
                 continue;
             }
-            ungetc(prox, arquivo);
+            devolver_c(prox, arquivo);
         }
 
-        // Suporte a comentários de linha dupla //
+        // Comentários de linha dupla //
         if (c == '/') {
-            int prox = fgetc(arquivo);
+            int prox = ler_c(arquivo);
             if (prox == '/') {
-                while ((c = fgetc(arquivo)) != EOF && c != '\n');
-                if (c == '\n') linha_atual++;
+                while ((c = ler_c(arquivo)) != EOF && c != '\n');
                 continue;
             }
-            ungetc(prox, arquivo);
+            devolver_c(prox, arquivo);
         }
 
         // Identificadores e Palavras-chave
@@ -73,10 +97,10 @@ Token proximo_token(FILE* arquivo) {
             char lexema[256];
             int i = 0;
             lexema[i++] = (char)c;
-            while (isalnum(c = fgetc(arquivo)) || c == '_') {
+            while (isalnum(c = ler_c(arquivo)) || c == '_') {
                 if (i < 255) lexema[i++] = (char)c;
             }
-            ungetc(c, arquivo);
+            devolver_c(c, arquivo);
             lexema[i] = '\0';
 
             // Mapeamento de Palavras-chave
@@ -85,30 +109,30 @@ Token proximo_token(FILE* arquivo) {
             if (strcmp(lexema, "real") == 0) return criar_token(TOKEN_REAL, lexema);
             if (strcmp(lexema, "cadeia") == 0) return criar_token(TOKEN_CADEIA, lexema);
             if (strcmp(lexema, "logico") == 0) return criar_token(TOKEN_LOGICO, lexema);
-            
+
             // Suporte a 'vazio' e 'void' (Teste 59)
-            if (strcmp(lexema, "vazio") == 0 || strcmp(lexema, "void") == 0) 
+            if (strcmp(lexema, "vazio") == 0 || strcmp(lexema, "void") == 0)
                 return criar_token(TOKEN_VAZIO, lexema);
-                
+
             if (strcmp(lexema, "se") == 0) return criar_token(TOKEN_SE, lexema);
             if (strcmp(lexema, "senao") == 0) return criar_token(TOKEN_SENAO, lexema);
             if (strcmp(lexema, "enquanto") == 0) return criar_token(TOKEN_ENQUANTO, lexema);
-            
+
             // Suporte a 'sempre' (Teste 19) - Mapeado como ENQUANTO para facilitar tradução
             if (strcmp(lexema, "sempre") == 0) return criar_token(TOKEN_ENQUANTO, lexema);
-            
+
             if (strcmp(lexema, "para") == 0) return criar_token(TOKEN_PARA, lexema);
             if (strcmp(lexema, "de") == 0) return criar_token(TOKEN_DE, lexema);
             if (strcmp(lexema, "ate") == 0) return criar_token(TOKEN_ATE, lexema);
-            
+
             // Aceita 'retorne' e 'retorno' (Teste 40)
-            if (strcmp(lexema, "retorne") == 0 || strcmp(lexema, "retorno") == 0) 
+            if (strcmp(lexema, "retorne") == 0 || strcmp(lexema, "retorno") == 0)
                 return criar_token(TOKEN_RETORNO, lexema);
             if (strcmp(lexema, "constante") == 0) return criar_token(TOKEN_CONSTANTE, lexema);
             if (strcmp(lexema, "escolha") == 0) return criar_token(TOKEN_ESCOLHA, lexema);
             if (strcmp(lexema, "caso") == 0) return criar_token(TOKEN_CASO, lexema);
             if (strcmp(lexema, "padrao") == 0) return criar_token(TOKEN_PADRAO, lexema);
-                
+
             if (strcmp(lexema, "funcao") == 0) return criar_token(TOKEN_FUNCAO, lexema);
             if (strcmp(lexema, "registro") == 0) return criar_token(TOKEN_REGISTRO, lexema);
             if (strcmp(lexema, "exibir") == 0) return criar_token(TOKEN_EXIBIR, lexema);
@@ -119,7 +143,7 @@ Token proximo_token(FILE* arquivo) {
             // 'e' permanece um identificador no léxico; o contexto decide entre variável e operador.
             if (strcmp(lexema, "ou") == 0 || strcmp(lexema, "OU") == 0) return criar_token(TOKEN_OU_LOGICO, lexema);
             if (strcmp(lexema, "nao") == 0 || strcmp(lexema, "NAO") == 0) return criar_token(TOKEN_NAO_LOGICO, lexema);
-            
+
             // Suporte a 'usar' para módulos (Teste 68)
             if (strcmp(lexema, "usar") == 0) return criar_token(TOKEN_IDENTIFICADOR, lexema);
 
@@ -134,7 +158,7 @@ Token proximo_token(FILE* arquivo) {
             int eh_real = 0;
             int pontos = 0;
             while (1) {
-                c = fgetc(arquivo);
+                c = ler_c(arquivo);
                 if (isdigit(c)) {
                     if (i < 255) lexema[i++] = (char)c;
                 } else if (c == '.' && pontos == 0) {
@@ -142,7 +166,7 @@ Token proximo_token(FILE* arquivo) {
                     pontos++;
                     if (i < 255) lexema[i++] = '.';
                 } else {
-                    ungetc(c, arquivo);
+                    devolver_c(c, arquivo);
                     break;
                 }
             }
@@ -155,15 +179,12 @@ Token proximo_token(FILE* arquivo) {
             char lexema[256];
             int i = 0;
             int fechado = 0;
-            while ((c = fgetc(arquivo)) != EOF) {
+            while ((c = ler_c(arquivo)) != EOF) {
                 if (c == '"') {
                     fechado = 1;
                     break;
                 }
-                if (c == '\n') {
-                    linha_atual++;
-                    break;
-                }
+                if (c == '\n') break;
                 if (i < 255) lexema[i++] = (char)c;
             }
             lexema[i] = '\0';
@@ -174,49 +195,49 @@ Token proximo_token(FILE* arquivo) {
         // Operadores Compostos e Simples
         switch (c) {
             case '=':
-                if ((c = fgetc(arquivo)) == '=') return criar_token(TOKEN_IGUAL_IGUAL, "==");
-                ungetc(c, arquivo);
+                if ((c = ler_c(arquivo)) == '=') return criar_token(TOKEN_IGUAL_IGUAL, "==");
+                devolver_c(c, arquivo);
                 return criar_token(TOKEN_ATRIBUICAO, "=");
             case '!':
-                if ((c = fgetc(arquivo)) == '=') return criar_token(TOKEN_DIFERENTE, "!=");
-                ungetc(c, arquivo);
+                if ((c = ler_c(arquivo)) == '=') return criar_token(TOKEN_DIFERENTE, "!=");
+                devolver_c(c, arquivo);
                 return criar_token(TOKEN_NAO_LOGICO, "!");
             case '<':
-                if ((c = fgetc(arquivo)) == '=') return criar_token(TOKEN_MENOR_IGUAL, "<=");
-                ungetc(c, arquivo);
+                if ((c = ler_c(arquivo)) == '=') return criar_token(TOKEN_MENOR_IGUAL, "<=");
+                devolver_c(c, arquivo);
                 return criar_token(TOKEN_MENOR, "<");
             case '>':
-                if ((c = fgetc(arquivo)) == '=') return criar_token(TOKEN_MAIOR_IGUAL, ">=");
-                ungetc(c, arquivo);
+                if ((c = ler_c(arquivo)) == '=') return criar_token(TOKEN_MAIOR_IGUAL, ">=");
+                devolver_c(c, arquivo);
                 return criar_token(TOKEN_MAIOR, ">");
             case '+':
                 {
-                    int prox = fgetc(arquivo);
+                    int prox = ler_c(arquivo);
                     if (prox == '+') return criar_token(TOKEN_MAIS_MAIS, "++");
                     if (prox == '=') return criar_token(TOKEN_MAIS_IGUAL, "+=");
-                    ungetc(prox, arquivo);
+                    devolver_c(prox, arquivo);
                     return criar_token(TOKEN_MAIS, "+");
                 }
             case '-':
                 {
-                    int prox = fgetc(arquivo);
+                    int prox = ler_c(arquivo);
                     if (prox == '>') return criar_token(TOKEN_SETA, "->");
                     if (prox == '-') return criar_token(TOKEN_MENOS_MENOS, "--");
                     if (prox == '=') return criar_token(TOKEN_MENOS_IGUAL, "-= ");
-                    ungetc(prox, arquivo);
+                    devolver_c(prox, arquivo);
                     return criar_token(TOKEN_MENOS, "-");
                 }
             case '*':
-                if ((c = fgetc(arquivo)) == '=') return criar_token(TOKEN_ASTERISCO_IGUAL, "*= ");
-                ungetc(c, arquivo);
+                if ((c = ler_c(arquivo)) == '=') return criar_token(TOKEN_ASTERISCO_IGUAL, "*= ");
+                devolver_c(c, arquivo);
                 return criar_token(TOKEN_ASTERISCO, "*");
             case '/':
-                if ((c = fgetc(arquivo)) == '=') return criar_token(TOKEN_BARRA_IGUAL, "/= ");
-                ungetc(c, arquivo);
+                if ((c = ler_c(arquivo)) == '=') return criar_token(TOKEN_BARRA_IGUAL, "/= ");
+                devolver_c(c, arquivo);
                 return criar_token(TOKEN_BARRA, "/");
             case '%':
-                if ((c = fgetc(arquivo)) == '=') return criar_token(TOKEN_PERCENTUAL_IGUAL, "%= ");
-                ungetc(c, arquivo);
+                if ((c = ler_c(arquivo)) == '=') return criar_token(TOKEN_PERCENTUAL_IGUAL, "%= ");
+                devolver_c(c, arquivo);
                 return criar_token(TOKEN_PERCENTUAL, "%");
             case '.': return criar_token(TOKEN_PONTO, ".");
             case ',': return criar_token(TOKEN_VIRGULA, ",");
@@ -229,18 +250,19 @@ Token proximo_token(FILE* arquivo) {
             case '[': return criar_token(TOKEN_ABRE_COLCHETE, "[");
             case ']': return criar_token(TOKEN_FECHA_COLCHETE, "]");
             case '&':
-                if ((c = fgetc(arquivo)) == '&') return criar_token(TOKEN_E_LOGICO, "&&");
-                ungetc(c, arquivo);
+                if ((c = ler_c(arquivo)) == '&') return criar_token(TOKEN_E_LOGICO, "&&");
+                devolver_c(c, arquivo);
                 return criar_token(TOKEN_E_COMERCIAL, "&");
             case '|':
-                if ((c = fgetc(arquivo)) == '|') return criar_token(TOKEN_OU_LOGICO, "||");
-                ungetc(c, arquivo);
+                if ((c = ler_c(arquivo)) == '|') return criar_token(TOKEN_OU_LOGICO, "||");
+                devolver_c(c, arquivo);
                 return criar_token(TOKEN_ERRO, "Operador '|' invalido");
         }
 
         return criar_token(TOKEN_ERRO, "Caractere desconhecido");
     }
 
+    coluna_inicio_token = coluna_atual;
     return criar_token(TOKEN_EOF, "EOF");
 }
 

@@ -89,6 +89,9 @@ Isso cria o executavel `compilador_p`.
 
 ```bash
 lp -h
+lp check programa.lp
+lp build programa.lp
+lp run programa.lp
 lp -c programa.lp
 lp -r programa.lp
 ```
@@ -96,34 +99,46 @@ lp -r programa.lp
 | Comando | Acao |
 |---|---|
 | `lp -h` | Exibe ajuda |
+| `lp check programa.lp` | Traduz e valida a sintaxe do C gerado |
+| `lp build programa.lp` | Traduz e compila para `programa` |
+| `lp run programa.lp` | Traduz, compila e executa |
 | `lp -c programa.lp` | Traduz para `codigo_gerado.c` |
-| `lp -r programa.lp` | Traduz, compila e executa |
+| `lp -r programa.lp` | Traduz, compila, executa e limpa temporarios |
+
+Opcoes de diagnostico (podem acompanhar qualquer comando):
+
+| Opcao | Acao |
+|---|---|
+| `--verbose` | Mostra contexto de escopo e funcao nos erros |
+| `--quiet` | Suprime mensagens de diagnostico |
+| `--color` | Coloriza mensagens de erro |
+
+Códigos de saida: `0` sucesso, `1` erro de traducao/semantica/compilacao C, `64` uso invalido, `66` arquivo fonte inexistente ou inacessivel.
 
 A forma local do projeto usa o executavel `./compilador_p`:
 
 ```bash
-./compilador_p -c tests/1.lp
-./compilador_p -r tests/1.lp
+./compilador_p check tests/1.lp
+./compilador_p run tests/1.lp
+./compilador_p --verbose check tests/5.lp
 ```
 
 ## Compilar manualmente o C gerado
 
 ```bash
 lp -c programa.lp
-gcc codigo_gerado.c -o programa
+gcc -Iinclude codigo_gerado.c src/biblioteca_padrao.c -o programa
 ./programa
 ```
 
 ## Executar toda a bateria
 
 ```bash
-make test_all
-make test_regressoes
+make clean && make
+bash tests/run_tests.sh
 ```
 
-`test_all` percorre todos os arquivos `.lp`. `test_regressoes` separa programas positivos e negativos e exige que os negativos falhem na verificacao semantica.
-
-O Makefile cria os arquivos C em `tests/gerados/` e agora tambem verifica se o codigo gerado compila.
+A suíte valida **77 programas positivos** (57 deles compilados e executados, com entradas em `tests/entradas/` e saidas esperadas em `tests/saidas/`) e **11 programas negativos** (que devem falhar), alem dos códigos de saida `1` e `66` do CLI. Os arquivos C gerados sao copiados para `tests/gerados/`.
 
 ---
 
@@ -207,7 +222,7 @@ contador = 0;
 
 real media = 8.5;
 
-constante inteiro LED = 13;
+constante inteiro LED = 13; // LED nao pode ser reatribuido (SEM016)
 ```
 
 ## Conversao mental
@@ -737,7 +752,7 @@ juntar(nome, sobrenome);
 exibir(nome);
 ```
 
-A macro `juntar(destino, origem)` usa concatenacao do C por meio de `strcat`.
+A macro `juntar(destino, origem)` chama `lp_juntar`, que aloca um novo buffer com o resultado e atualiza o ponteiro `destino`. Isso evita modificar literais de texto e estouro de buffer.
 
 ## Medir tamanho
 
@@ -745,6 +760,17 @@ A macro `juntar(destino, origem)` usa concatenacao do C por meio de `strcat`.
 cadeia texto = "Linguagem P";
 inteiro tamanho = tamanho_texto(texto);
 exibir(tamanho);
+```
+
+## Matematica e conversoes
+
+```lp
+exibir(valor_absoluto(-15));
+exibir(raiz(25.0));
+exibir(potencia(2.0, 8));
+exibir(arredondar(3.6));
+exibir(inteiro_para_cadeia(42));
+exibir(real_para_cadeia(1.5));
 ```
 
 ---
@@ -805,11 +831,23 @@ Cada modulo deve ser nomeado como texto:
 usar "nome_do_modulo.lp"
 ```
 
-O uso atual esta preparado para ignorar a diretiva no fluxo principal, permitindo que modulos externos sejam tratados pelo processo de inclusao ou pelo ambiente que fornece os simbolos.
+O compilador resolve o caminho relativo ao arquivo fonte, **carrega e traduz o modulo antes do programa principal**, de modo que funcoes e registros definidos nele fiquem disponiveis. Inclusoes repetidas do mesmo caminho sao ignoradas (cache) e ciclos ou modulos ausentes geram erro. Namespaces e compilacao em unidades separadas ainda estao em evolucao.
 
 ---
 
 # 15. Erros comuns
+
+## Constantes e erros semanticos
+
+O compilador acumula erros com codigo, arquivo, linha e coluna, exibindo o trecho do fonte:
+
+```text
+Erro Semantico [SEM003] tests/5.lp:3:9: identificador 'sensor' nao declarado
+     3 |     se (sensor == 1) {
+       |         ^
+```
+
+Codigos principais: `SEM002` redeclaracao, `SEM003` identificador inexistente, `SEM005` campo inexistente, `SEM006` funcao duplicada, `SEM007` funcao inexistente, `SEM008` aridade, `SEM009` tipo de argumento, `SEM010` tipo de retorno, `SEM012` tipo de atribuicao, `SEM016` reatribuicao de constante, `MOD001` modulo circular, `MOD002` modulo ausente.
 
 ## Variavel nao declarada
 

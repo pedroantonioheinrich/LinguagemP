@@ -23,7 +23,7 @@ int main() {
         printf("Acao: Alarme ligado no pino 5");
         
     }
-    {
+    else {
         printf("Status: Porta Fechada.");
         desligar(porta.pino);
         
